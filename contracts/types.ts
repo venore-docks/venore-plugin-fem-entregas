@@ -156,8 +156,8 @@ export type SurveySummary = {
 
 export type SurveysData = {
   surveys: SurveySummary[];
-  /** Entregas que podem entrar numa pesquisa nova (as confirmadas pela instituição), por grupo. */
-  candidates: { name: string; deliveries: { id: string; title: string }[] }[];
+  /** Entregas que podem entrar numa pesquisa nova (todas, menos "Não se aplica"), por grupo, com a situação da instituição. */
+  candidates: { name: string; deliveries: { id: string; title: string; check: CheckStatus }[] }[];
 };
 
 export type SurveyFormItem = { deliveryId: string; title: string; groupName: string; score: number | null; comment: string };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanAnswers, planOwnSurvey, scoreLabel } from "./survey";
+import { canJoinSurvey, cleanAnswers, planOwnSurvey, scoreLabel } from "./survey";
 
 const ALLOWED = ["a", "b", "c", "d"];
 
@@ -47,6 +47,13 @@ describe("cleanAnswers", () => {
   it("exige ao menos uma nota ou um texto", () => {
     expect(cleanAnswers([{ deliveryId: "a", score: null, comment: "" }], ALLOWED).success).toBe(false);
     expect(cleanAnswers("x", ALLOWED).success).toBe(false);
+  });
+});
+
+describe("canJoinSurvey", () => {
+  it("aceita qualquer entrega no escopo, entregue ou não; só 'Não se aplica' fica de fora", () => {
+    for (const status of ["delivered", "in_progress", "not_started", "not_reported"]) expect(canJoinSurvey(status)).toBe(true);
+    expect(canJoinSurvey("not_applicable")).toBe(false);
   });
 });
 

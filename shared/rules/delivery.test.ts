@@ -100,6 +100,17 @@ describe("summarize", () => {
     ]);
     expect(summary).toEqual({ total: 6, applicable: 5, claimed: 4, accepted: 2, toValidate: 1, divergent: 1, overdue: 1, deliveredLate: 1, inContract: 4, rated: 2, average: 7 });
   });
+
+  it("leva para a média a nota de entrega ainda não confirmada, mas não a do que não se aplica", () => {
+    const summary = summarize([
+      view({ status: "delivered", check: "confirmed", quality: { average: 9, responses: 1 } }),
+      view({ status: "in_progress", quality: { average: 4, responses: 2 } }),
+      view({ status: "not_applicable", quality: { average: 1, responses: 1 } }),
+    ]);
+    expect(summary.rated).toBe(2);
+    expect(summary.average).toBe(6.5);
+    expect(summary.accepted).toBe(1);
+  });
 });
 
 describe("matchesFilter", () => {

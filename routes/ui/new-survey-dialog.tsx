@@ -5,6 +5,7 @@ import { Plus } from "lucide-react";
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, Input } from "@venore/plugin-sdk/ui";
 import type { SurveysData } from "../../contracts/types";
 import { resultsHref } from "../../shared/links";
+import { CHECK_LABEL } from "../../shared/rules/delivery";
 import { createSurveyAction } from "../actions";
 import { CHECK, LABEL, LABEL_TEXT } from "./fields";
 import { useRun } from "./use-run";
@@ -51,7 +52,7 @@ export function NewSurveyDialog({ candidates }: { candidates: SurveysData["candi
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Nova pesquisa</DialogTitle>
-          <DialogDescription>Escolha as entregas que uma área vai avaliar. Só aparecem as que já foram entregues.</DialogDescription>
+          <DialogDescription>Escolha as entregas que uma área vai avaliar, entregues ou não. Ao lado de cada uma, a situação na validação da instituição.</DialogDescription>
         </DialogHeader>
         <label className={LABEL}>
           <span className={LABEL_TEXT}>Nome da pesquisa</span>
@@ -72,7 +73,9 @@ export function NewSurveyDialog({ candidates }: { candidates: SurveysData["candi
                   {group.deliveries.map((delivery) => (
                     <label key={delivery.id} className="flex items-start gap-2 text-sm text-foreground">
                       <input type="checkbox" className={`${CHECK} mt-0.5`} checked={chosen.has(delivery.id)} onChange={(event) => toggle([delivery.id], event.target.checked)} />
-                      <span className="min-w-0 break-words">{delivery.title}</span>
+                      <span className="min-w-0 break-words">
+                        {delivery.title} <span className="text-xs whitespace-nowrap text-muted-foreground">· {CHECK_LABEL[delivery.check]}</span>
+                      </span>
                     </label>
                   ))}
                 </div>

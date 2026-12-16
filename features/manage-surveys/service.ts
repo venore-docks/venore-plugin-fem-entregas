@@ -1,26 +1,23 @@
 import "server-only";
 import type { OperationResult } from "@venore/plugin-sdk";
-import type { SurveysData, Viewer } from "../../contracts/types";
+import type { CheckStatus, SurveysData, Viewer } from "../../contracts/types";
 import { newSurveyToken } from "../../shared/codes";
 import { failure, ok } from "../../shared/results";
-import { isAccepted, isCheck } from "../../shared/rules/delivery";
+import { isCheck } from "../../shared/rules/delivery";
+import { canJoinSurvey } from "../../shared/rules/survey";
 import { cleanText } from "../../shared/rules/text";
 import { deleteSurvey, findSurvey, insertSurvey, listDeliveries, listSurveys, updateSurvey } from "../../shared/store";
 
 const NOT_FOUND = failure("NOT_FOUND", "Pesquisa não encontrada.");
-
-/** Só o que a instituição confirmou (com ou sem ressalvas) tem qualidade para avaliar. */
-function canBeSurveyed(delivery: { checkStatus: string }): boolean {
-  return isCheck(delivery.checkStatus) && isAccepted(delivery.checkStatus);
-}
 
 /** As pesquisas e as entregas que podem entrar numa nova. */
 export async function listSurveysData(): Promise<OperationResult<SurveysData>> {
   const [rows, deliveries] = await Promise.all([listSurveys(), listDeliveries()]);
   const candidates: SurveysData["candidates"] = [];
   for (const delivery of deliveries) {
-    if (!canBeSurveyed(delivery)) continue;
-    const entry = { id: delivery.id, title: delivery.title };
+    if (!canJoinSurvey(delivery.status)) continue;
+    const check: CheckStatus = isCheck(delivery.checkStatus) ? delivery.checkStatus : "unvalidated";
+    const entry = { id: delivery.id, title: delivery.title, check };
     const group = candidates.find((candidate) => candidate.name === delivery.groupName);
     if (group) group.deliveries.push(entry);
     else candidates.push({ name: delivery.groupName, deliveries: [entry] });
@@ -41,14 +38,14 @@ export async function listSurveysData(): Promise<OperationResult<SurveysData>> {
   });
 }
 
-/** Cria a pesquisa com as entregas escolhidas e devolve o código do link. Só entra o que a instituição confirmou. */
+/** Cria a pesquisa com as entregas escolhidas e devolve o código do link. Fica de fora só o que não se aplica. */
 export async function createSurvey(viewer: Viewer, input: { title: unknown; deliveryIds: readonly string[] }): Promise<OperationResult<{ token: string }>> {
   const title = cleanText(input.title, 120);
   if (!title) return failure("VALIDATION", "Dê um nome à pesquisa (por exemplo, a área que vai responder).");
   const wanted = new Set(input.deliveryIds);
   if (wanted.size === 0) return failure("VALIDATION", "Escolha ao menos uma entrega.");
-  const accepted = new Set((await listDeliveries()).filter(canBeSurveyed).map((delivery) => delivery.id));
-  if ([...wanted].some((id) => !accepted.has(id))) return failure("VALIDATION", "Só entregas confirmadas entram na pesquisa. Atualize a página.");
+  const allowed = new Set((await listDeliveries()).filter((delivery) => canJoinSurvey(delivery.status)).map((delivery) => delivery.id));
+  if ([...wanted].some((id) => !allowed.has(id))) return failure("VALIDATION", "Uma das entregas escolhidas não existe mais ou ficou como “Não se aplica”. Atualize a página.");
   const row = await insertSurvey({ token: newSurveyToken(), title, createdBy: viewer, deliveryIds: [...wanted] });
   return ok({ token: row.token });
 }

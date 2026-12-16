@@ -30,7 +30,7 @@ entrega, medida por uma pesquisa interna.
 - **Pesquisa por entrega (automática)**: quando a instituição confirma a entrega (com ou sem ressalvas), ela ganha a
   sua pesquisa, com o link na linha do painel. Desfeita a confirmação, a pesquisa encerra; voltando, reabre. Não se
   apaga (some só com a entrega).
-- **Pesquisa por área**: quem gerencia escolhe várias entregas de uma área (só as confirmadas) e recebe um link. O gestor da
+- **Pesquisa por área**: quem gerencia escolhe várias entregas de uma área (entregues ou não; só "Não se aplica" fica de fora) e recebe um link. O gestor da
   área responde sozinho ou repassa o link para a equipe. Só responde quem está logado no portal (o link leva à tela de entrada). Cada pessoa responde uma vez e pode
   voltar para ajustar enquanto a pesquisa estiver aberta. Por entrega: nota de 1 a 10 e texto livre sem limite de
   tamanho, os dois opcionais.

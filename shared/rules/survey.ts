@@ -1,9 +1,17 @@
 import type { OperationResult } from "@venore/plugin-sdk";
-import type { AnswerInput } from "../../contracts/types";
+import type { AnswerInput, DeliveryStatus } from "../../contracts/types";
 import { failure, ok } from "../results";
 import { cleanLongText } from "./text";
 
 // Regras da pesquisa de qualidade. Puro.
+
+/**
+ * Entra numa pesquisa por área qualquer entrega que esteja no escopo, confirmada ou não: a área também avalia o que
+ * ainda não chegou ou chegou com problema. Só "Não se aplica" fica de fora.
+ */
+export function canJoinSurvey(status: DeliveryStatus | string): boolean {
+  return status !== "not_applicable";
+}
 
 export const SCORE_MAX = 10;
 export const SCORES: readonly number[] = Array.from({ length: SCORE_MAX }, (_, index) => index + 1);

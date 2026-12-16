@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0
+
+- Pesquisa por área com qualquer entrega, entregue ou não: a "Nova pesquisa" lista todas (só "Não se aplica" fica de
+  fora) e mostra ao lado de cada uma a situação na validação da instituição. Antes só entravam as confirmadas.
+- A "Qualidade" do topo passa a contar a nota de toda entrega avaliada, confirmada ou não ("N de M avaliadas" sobre o
+  total previsto).
+
 ## 0.7.1
 
 - Editar entrega: a caixa do número de cada protocolo voltou a ter largura para o número inteiro. A situação ao lado

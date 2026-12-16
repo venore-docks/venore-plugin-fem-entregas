@@ -77,7 +77,7 @@ function Summary({ summary, labels, scope }: { summary: PanelSummary; labels: La
     {
       label: "Qualidade",
       value: summary.average === null ? "—" : `${formatScore(summary.average)} de 10`,
-      hint: summary.average === null ? "Nenhuma entrega avaliada" : `${qualityWord(summary.average)} · ${summary.rated} de ${summary.accepted} avaliadas`,
+      hint: summary.average === null ? "Nenhuma entrega avaliada" : `${qualityWord(summary.average)} · ${summary.rated} de ${summary.applicable} avaliadas`,
     },
   ];
   return (
@@ -445,7 +445,7 @@ export async function SurveysPage() {
   return (
     <Frame
       title="Pesquisas de qualidade"
-      subtitle="Cada pesquisa é um link. Toda entrega confirmada pela instituição ganha a sua sozinha; dá também para juntar várias entregas de uma área numa pesquisa só. Só responde quem entra com a conta do portal; cada pessoa responde uma vez e pode ajustar."
+      subtitle="Cada pesquisa é um link. Toda entrega confirmada pela instituição ganha a sua sozinha; dá também para juntar várias entregas de uma área numa pesquisa só, entregues ou não. Só responde quem entra com a conta do portal; cada pessoa responde uma vez e pode ajustar."
       back={back}
       actions={
         capabilities.manage && (
@@ -458,7 +458,7 @@ export async function SurveysPage() {
     >
       {!result.success && <Problem message={result.error.message} />}
       {data && data.surveys.length === 0 && (
-        <Problem message={data.candidates.length === 0 ? "Nenhuma pesquisa ainda. Quando a instituição confirmar uma entrega (com ou sem ressalvas), a pesquisa dela aparece aqui sozinha." : "Nenhuma pesquisa criada ainda."} />
+        <Problem message={data.candidates.length === 0 ? "Nenhuma pesquisa ainda. Cadastre as entregas no painel; quando a instituição confirmar uma, a pesquisa dela aparece aqui sozinha." : "Nenhuma pesquisa criada ainda."} />
       )}
       {data && data.surveys.length > 0 && (
         <>

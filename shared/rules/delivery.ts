@@ -124,12 +124,11 @@ export function summarize(deliveries: readonly DeliveryView[]): PanelSummary {
     if (delivery.status === "delivered") summary.claimed += 1;
     if (isToValidate(delivery)) summary.toValidate += 1;
     if (delivery.divergent) summary.divergent += 1;
-    if (isAccepted(delivery.check)) {
-      summary.accepted += 1;
-      if (delivery.quality) {
-        summary.rated += 1;
-        scoreSum += delivery.quality.average;
-      }
+    if (isAccepted(delivery.check)) summary.accepted += 1;
+    // A nota conta mesmo sem confirmação: a pesquisa por área também avalia o que ainda não foi entregue.
+    if (delivery.quality) {
+      summary.rated += 1;
+      scoreSum += delivery.quality.average;
     }
     if (delivery.timing.kind === "overdue") summary.overdue += 1;
     if (delivery.timing.kind === "delivered_late") summary.deliveredLate += 1;
