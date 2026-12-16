@@ -1,0 +1,32 @@
+{
+  "name": "@venore/plugin-fem-entregas",
+  "version": "0.1.0",
+  "venore": {
+    "key": "entregas"
+  },
+  "description": "Entregas: acompanha o que um fornecedor prometeu em contrato, o que foi entregue, o que está atrasado e a qualidade de cada entrega segundo a pesquisa interna (plugin do Venore Docks).",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/venore-docks/venore-plugin-fem-entregas.git"
+  },
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./manifest": "./manifest.ts",
+    "./route-table": "./routes/route-table.ts",
+    "./contributions": "./contributions.ts",
+    "./migrations/*": "./migrations/*",
+    "./package.json": "./package.json"
+  },
+  "peerDependencies": {
+    "drizzle-orm": ">=0.45",
+    "next": ">=16",
+    "react": ">=19",
+    "sonner": ">=2"
+  },
+  "devDependencies": {
+    "drizzle-kit": "^0.31.10"
+  }
+}

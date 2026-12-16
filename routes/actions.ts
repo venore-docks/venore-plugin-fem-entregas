@@ -1,0 +1,50 @@
+"use server";
+
+import { isPluginActive, type OperationResult } from "@venore/plugin-sdk";
+import type { AnswerInput, SaveDeliveryInput } from "../contracts/types";
+import { answerSurveyHandler } from "../features/answer-survey/handler";
+import { importDeliveriesHandler } from "../features/import-deliveries/handler";
+import { createSurveyHandler, removeSurveyHandler, setSurveyOpenHandler, setSurveyPublishedHandler } from "../features/manage-surveys/handler";
+import { removeDeliveryHandler, saveDeliveryHandler } from "../features/save-delivery/handler";
+
+// Ações do servidor. Cada uma só confere se o plugin está ativo e chama um handler: quem valida e autoriza é ele.
+
+export type EntregasActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
+
+async function run<T>(work: () => Promise<OperationResult<T>>): Promise<EntregasActionResult<T>> {
+  if (!(await isPluginActive("entregas"))) return { ok: false, error: "O painel de entregas está desativado." };
+  const result = await work();
+  return result.success ? { ok: true, data: result.data } : { ok: false, error: result.error.message };
+}
+
+export async function saveDeliveryAction(input: SaveDeliveryInput) {
+  return run(() => saveDeliveryHandler(input));
+}
+
+export async function removeDeliveryAction(input: { id: string }) {
+  return run(() => removeDeliveryHandler(input));
+}
+
+export async function importDeliveriesAction(input: { json: string }) {
+  return run(() => importDeliveriesHandler(input));
+}
+
+export async function createSurveyAction(input: { title: string; deliveryIds: string[] }) {
+  return run(() => createSurveyHandler(input));
+}
+
+export async function setSurveyOpenAction(input: { id: string; open: boolean }) {
+  return run(() => setSurveyOpenHandler(input));
+}
+
+export async function setSurveyPublishedAction(input: { id: string; published: boolean }) {
+  return run(() => setSurveyPublishedHandler(input));
+}
+
+export async function removeSurveyAction(input: { id: string }) {
+  return run(() => removeSurveyHandler(input));
+}
+
+export async function answerSurveyAction(input: { token: string; answers: AnswerInput[] }) {
+  return run(() => answerSurveyHandler(input));
+}

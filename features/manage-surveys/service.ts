@@ -1,0 +1,69 @@
+import "server-only";
+import type { OperationResult } from "@venore/plugin-sdk";
+import type { SurveysData, Viewer } from "../../contracts/types";
+import { newSurveyToken } from "../../shared/codes";
+import { failure, ok } from "../../shared/results";
+import { cleanText } from "../../shared/rules/text";
+import { deleteSurvey, findSurvey, insertSurvey, listDeliveries, listSurveys, updateSurvey } from "../../shared/store";
+
+const NOT_FOUND = failure("NOT_FOUND", "Pesquisa não encontrada.");
+
+/** As pesquisas e as entregas que podem entrar numa nova (só o que foi entregue tem qualidade para avaliar). */
+export async function listSurveysData(): Promise<OperationResult<SurveysData>> {
+  const [rows, deliveries] = await Promise.all([listSurveys(), listDeliveries()]);
+  const candidates: SurveysData["candidates"] = [];
+  for (const delivery of deliveries) {
+    if (delivery.status !== "delivered") continue;
+    const entry = { id: delivery.id, title: delivery.title };
+    const group = candidates.find((candidate) => candidate.name === delivery.groupName);
+    if (group) group.deliveries.push(entry);
+    else candidates.push({ name: delivery.groupName, deliveries: [entry] });
+  }
+  return ok({
+    surveys: rows.map((row) => ({
+      id: row.id,
+      token: row.token,
+      title: row.title,
+      open: row.open,
+      published: row.publishedAt !== null,
+      itemCount: row.itemCount,
+      respondents: row.respondents,
+      createdAt: row.createdAt.toISOString(),
+    })),
+    candidates,
+  });
+}
+
+/** Cria a pesquisa com as entregas escolhidas e devolve o código do link. Só entra o que está entregue. */
+export async function createSurvey(viewer: Viewer, input: { title: unknown; deliveryIds: readonly string[] }): Promise<OperationResult<{ token: string }>> {
+  const title = cleanText(input.title, 120);
+  if (!title) return failure("VALIDATION", "Dê um nome à pesquisa (por exemplo, a área que vai responder).");
+  const wanted = new Set(input.deliveryIds);
+  if (wanted.size === 0) return failure("VALIDATION", "Escolha ao menos uma entrega.");
+  const delivered = new Set((await listDeliveries()).filter((delivery) => delivery.status === "delivered").map((delivery) => delivery.id));
+  if ([...wanted].some((id) => !delivered.has(id))) return failure("VALIDATION", "Só entregas já entregues entram na pesquisa. Atualize a página.");
+  const row = await insertSurvey({ token: newSurveyToken(), title, createdBy: viewer, deliveryIds: [...wanted] });
+  return ok({ token: row.token });
+}
+
+export async function setSurveyOpen(id: string, open: boolean): Promise<OperationResult<{ open: boolean }>> {
+  if (!(await findSurvey(id))) return NOT_FOUND;
+  await updateSurvey(id, { open });
+  return ok({ open });
+}
+
+/** Publicar = quem tem o link passa a ver o resultado. Pode despublicar. */
+export async function setSurveyPublished(id: string, published: boolean): Promise<OperationResult<{ published: boolean }>> {
+  const survey = await findSurvey(id);
+  if (!survey) return NOT_FOUND;
+  if (published === (survey.publishedAt !== null)) return ok({ published });
+  await updateSurvey(id, { publishedAt: published ? new Date() : null });
+  return ok({ published });
+}
+
+/** Apaga a pesquisa e as respostas dela (as notas saem do painel). Não tem volta. */
+export async function removeSurvey(id: string): Promise<OperationResult<{ id: string }>> {
+  if (!(await findSurvey(id))) return NOT_FOUND;
+  await deleteSurvey(id);
+  return ok({ id });
+}
