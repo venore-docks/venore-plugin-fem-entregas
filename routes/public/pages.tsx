@@ -4,7 +4,7 @@ import { ChevronRight } from "lucide-react";
 import { isPluginActive } from "@venore/plugin-sdk";
 import { getCurrentUser } from "@venore/plugin-sdk/auth";
 import { Button, cn } from "@venore/plugin-sdk/ui";
-import type { DeliveryView, PanelData, PanelFilter } from "../../contracts/types";
+import type { DeliveryView, Labels, PanelData, PanelFilter } from "../../contracts/types";
 import { getSurveyFormHandler } from "../../features/answer-survey/handler";
 import { getPanelHandler } from "../../features/get-panel/handler";
 import { getSurveyResultsHandler } from "../../features/get-survey-results/handler";
@@ -14,16 +14,17 @@ import { isEditing } from "../../shared/edit-mode";
 import { formatDay, todayIso } from "../../shared/dates";
 import { HOME, SURVEYS, panelHref, resultsHref, surveyHref } from "../../shared/links";
 import { getSiteOrigin } from "../../shared/origin";
-import { matchesFilter, needsAttention, parseFilter, qualityWord, timingText } from "../../shared/rules/delivery";
+import { FILTERS, isAccepted, matchesFilter, needsAttention, parseFilter, qualityWord, timingText } from "../../shared/rules/delivery";
 import { formatScore, plural } from "../../shared/rules/text";
 import { CopyLink } from "../ui/copy-link";
 import { DeliveryDialog } from "../ui/delivery-dialog";
 import { EditModeSwitch } from "../ui/edit-mode-switch";
+import { ExpandToggle, ExpandableRow } from "../ui/expandable-row";
 import { ImportDialog } from "../ui/import-dialog";
 import { NewSurveyDialog } from "../ui/new-survey-dialog";
 import { SurveyControls } from "../ui/survey-controls";
 import { SurveyFormView } from "../ui/survey-form";
-import { DotBadge, EMPTY_CLASS, Frame, LIST_CLASS, Notice, QualityText, ROW_CLASS, ROW_LINK_CLASS, SectionTitle, StatusBadge } from "../views/shared";
+import { CheckBadge, DotBadge, EMPTY_CLASS, Frame, LIST_CLASS, Notice, QualityText, ROW_LINK_CLASS, ScoreSparkline, SectionTitle, StatusBadge, TallyDetail, TicketList } from "../views/shared";
 
 // Telas dentro da casca do portal. Rota pública de plugin não tem login automático: cada página confere a sessão.
 // O painel e a lista de pesquisas pedem permissão; o link da pesquisa abre para qualquer pessoa logada.
@@ -46,19 +47,21 @@ const NO_ACCESS = "Você não está na lista de quem acessa o painel de entregas
 // ---- painel
 
 function Summary({ data }: { data: PanelData }) {
-  const { summary } = data;
+  const { summary, labels } = data;
+  const share = (count: number) => (summary.applicable > 0 ? `${Math.round((count / summary.applicable) * 100)}% do previsto` : "Nada cadastrado");
   const cells: { label: string; value: string; hint: string; alert?: boolean }[] = [
-    { label: "Entregues", value: `${summary.delivered} de ${summary.applicable}`, hint: summary.applicable > 0 ? `${Math.round((summary.delivered / summary.applicable) * 100)}% do previsto` : "Nada cadastrado" },
-    { label: "Em andamento", value: String(summary.inProgress), hint: `${plural(summary.pending, "pendente", "pendentes")} sem previsão` },
-    { label: "Atrasadas", value: String(summary.overdue), hint: summary.deliveredLate > 0 ? `e ${plural(summary.deliveredLate, "entregue", "entregues")} com atraso` : "Fora do prazo e não entregues", alert: summary.overdue > 0 },
+    { label: `${labels.vendor} diz que entregou`, value: `${summary.claimed} de ${summary.applicable}`, hint: share(summary.claimed) },
+    { label: `${labels.client} confirmou`, value: `${summary.accepted} de ${summary.applicable}`, hint: summary.toValidate > 0 ? `${summary.toValidate} a validar` : share(summary.accepted) },
+    { label: "Divergências", value: String(summary.divergent), hint: `${labels.vendor} diz entregue, ${labels.client} contesta`, alert: summary.divergent > 0 },
+    { label: "Atrasadas", value: String(summary.overdue), hint: summary.deliveredLate > 0 ? `e ${plural(summary.deliveredLate, "confirmada", "confirmadas")} com atraso` : `Fora do prazo e sem confirmação ${labels.client}`, alert: summary.overdue > 0 },
     {
       label: "Qualidade",
       value: summary.average === null ? "—" : `${formatScore(summary.average)} de 10`,
-      hint: summary.average === null ? "Nenhuma entrega avaliada" : `${qualityWord(summary.average)} · ${summary.rated} de ${summary.delivered} avaliadas`,
+      hint: summary.average === null ? "Nenhuma entrega avaliada" : `${qualityWord(summary.average)} · ${summary.rated} de ${summary.accepted} avaliadas`,
     },
   ];
   return (
-    <dl className="grid grid-cols-2 divide-x divide-y overflow-hidden rounded-lg border bg-card sm:grid-cols-4 sm:divide-y-0">
+    <dl className="grid grid-cols-2 divide-x divide-y overflow-hidden rounded-lg border bg-card lg:grid-cols-5 lg:divide-y-0">
       {cells.map((cell) => (
         <div key={cell.label} className="space-y-1 px-4 py-3">
           <dt className="text-xs text-muted-foreground">{cell.label}</dt>
@@ -70,19 +73,29 @@ function Summary({ data }: { data: PanelData }) {
   );
 }
 
-const FILTER_LABEL: Record<PanelFilter, string> = {
-  all: "Todas",
-  delivered: "Entregues",
-  in_progress: "Em andamento",
-  pending: "Pendentes",
-  overdue: "Atrasadas",
-  unrated: "Sem avaliação",
-};
+function filterLabel(filter: PanelFilter, labels: Labels): string {
+  switch (filter) {
+    case "divergent":
+      return "Divergências";
+    case "to_validate":
+      return "A validar";
+    case "accepted":
+      return `Confirmadas ${labels.client}`;
+    case "in_progress":
+      return "Em andamento";
+    case "overdue":
+      return "Atrasadas";
+    case "unrated":
+      return "Sem avaliação";
+    default:
+      return "Todas";
+  }
+}
 
-function FilterTabs({ current, all }: { current: PanelFilter; all: DeliveryView[] }) {
+function FilterTabs({ current, all, labels }: { current: PanelFilter; all: DeliveryView[]; labels: Labels }) {
   return (
     <nav aria-label="Filtrar entregas" className="flex gap-5 overflow-x-auto border-b">
-      {(Object.keys(FILTER_LABEL) as PanelFilter[]).map((filter) => (
+      {FILTERS.map((filter) => (
         <Link
           key={filter}
           href={panelHref(filter)}
@@ -92,19 +105,51 @@ function FilterTabs({ current, all }: { current: PanelFilter; all: DeliveryView[
             filter === current ? "border-foreground font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
           )}
         >
-          {FILTER_LABEL[filter]} <span className="text-xs text-muted-foreground tabular-nums">{all.filter((delivery) => matchesFilter(delivery, filter)).length}</span>
+          {filterLabel(filter, labels)} <span className="text-xs text-muted-foreground tabular-nums">{all.filter((delivery) => matchesFilter(delivery, filter)).length}</span>
         </Link>
       ))}
     </nav>
   );
 }
 
-function DeliveryRow({ delivery, canManage, groupNames }: { delivery: DeliveryView; canManage: boolean; groupNames: string[] }) {
-  const timing = timingText(delivery.timing);
-  const dates = [delivery.dueDate ? `Prazo ${formatDay(delivery.dueDate)}` : null, delivery.deliveredOn ? `Entregue em ${formatDay(delivery.deliveredOn)}` : null].filter(Boolean).join(" · ");
+// Colunas da lista: entrega, situação do fornecedor, situação da instituição, pesquisa e (editando) o botão.
+const COLUMNS = "sm:grid sm:grid-cols-[minmax(0,1fr)_8.5rem_10rem_12rem] sm:gap-4";
+const COLUMNS_EDITING = "sm:grid sm:grid-cols-[minmax(0,1fr)_8.5rem_10rem_12rem_4.5rem] sm:gap-4";
+
+function CellLabel({ children }: { children: React.ReactNode }) {
+  return <span className="mb-1 block text-xs text-muted-foreground sm:sr-only">{children}</span>;
+}
+
+function TallyCell({ delivery }: { delivery: DeliveryView }) {
+  const { tally } = delivery;
+  if (!tally) return <span className="text-xs text-muted-foreground">{isAccepted(delivery.check) ? "Sem avaliação" : "—"}</span>;
   return (
-    <li className={cn(ROW_CLASS, "flex-wrap sm:flex-nowrap")}>
-      <div className="min-w-0 flex-1 basis-64 space-y-1">
+    <div className="space-y-1">
+      <div className="flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-foreground tabular-nums">
+            {tally.average === null ? "Sem nota" : formatScore(tally.average)}
+            {tally.average !== null && <span className="text-xs font-normal text-muted-foreground"> de 10 · {qualityWord(tally.average)}</span>}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {plural(tally.scores, "nota", "notas")} · {plural(tally.texts, "texto", "textos")}
+          </p>
+        </div>
+        {tally.scores > 0 && <ScoreSparkline distribution={tally.distribution} />}
+      </div>
+      <ExpandToggle label="Ver pesquisa" openLabel="Fechar pesquisa" />
+    </div>
+  );
+}
+
+function DeliveryRow({ delivery, editing, data }: { delivery: DeliveryView; editing: boolean; data: PanelData }) {
+  const { labels } = data;
+  const timing = timingText(delivery.timing);
+  const due = delivery.dueDate ? `Prazo ${formatDay(delivery.dueDate)}` : null;
+  const checkedLine = [delivery.checkedBy ? `por ${delivery.checkedBy}` : null, delivery.checkedOn ? `em ${formatDay(delivery.checkedOn)}` : null].filter(Boolean).join(" ");
+  const main = (
+    <div className={cn("space-y-3 px-4 py-3 sm:space-y-0", editing ? COLUMNS_EDITING : COLUMNS)}>
+      <div className="min-w-0 space-y-1">
         <p className="text-sm font-medium break-words text-foreground">{delivery.title}</p>
         <p className="text-xs text-muted-foreground">
           {delivery.inContract ? (
@@ -116,19 +161,51 @@ function DeliveryRow({ delivery, canManage, groupNames }: { delivery: DeliveryVi
             "Fora do contrato"
           )}
         </p>
-        {(timing || dates) && (
+        {(timing || due) && (
           <p className="text-xs text-muted-foreground">
             {timing && <span className={needsAttention(delivery.timing) ? "font-medium text-destructive" : undefined}>{timing}</span>}
-            {timing && dates ? " · " : ""}
-            {dates}
+            {timing && due ? " · " : ""}
+            {due}
           </p>
         )}
         {delivery.notes && <p className="text-xs break-words whitespace-pre-line text-muted-foreground">{delivery.notes}</p>}
+        <TicketList tickets={delivery.tickets} label={labels.ticket} />
       </div>
-      {delivery.status === "delivered" && <QualityText quality={delivery.quality} />}
-      <StatusBadge status={delivery.status} />
-      {canManage && <DeliveryDialog delivery={delivery} groupNames={groupNames} />}
-    </li>
+      <div>
+        <CellLabel>Situação {labels.vendor}</CellLabel>
+        <StatusBadge status={delivery.status} />
+        {delivery.deliveredOn && <p className="mt-1 text-xs text-muted-foreground">em {formatDay(delivery.deliveredOn)}</p>}
+      </div>
+      <div>
+        <CellLabel>Situação {labels.client}</CellLabel>
+        <CheckBadge check={delivery.check} />
+        {delivery.checkNote && <p className="mt-1 text-xs break-words text-muted-foreground">{delivery.checkNote}</p>}
+        {checkedLine && <p className="mt-1 text-xs text-muted-foreground">{checkedLine}</p>}
+        {delivery.divergent && <p className="mt-1 text-xs font-medium text-destructive">Divergente</p>}
+      </div>
+      <div>
+        <CellLabel>Pesquisa</CellLabel>
+        <TallyCell delivery={delivery} />
+      </div>
+      {editing && (
+        <div className="sm:text-right">
+          <DeliveryDialog delivery={delivery} groupNames={data.groupNames} labels={labels} />
+        </div>
+      )}
+    </div>
+  );
+  return <li>{delivery.tally ? <ExpandableRow main={main} detail={<TallyDetail tally={delivery.tally} />} /> : main}</li>;
+}
+
+function ListHead({ labels, editing }: { labels: Labels; editing: boolean }) {
+  return (
+    <div aria-hidden className={cn("hidden border-b bg-muted/50 px-4 py-2 text-xs text-muted-foreground", editing ? COLUMNS_EDITING : COLUMNS)}>
+      <span>Entrega</span>
+      <span>Situação {labels.vendor}</span>
+      <span>Situação {labels.client}</span>
+      <span>Pesquisa</span>
+      {editing && <span />}
+    </div>
   );
 }
 
@@ -149,11 +226,16 @@ export async function HomePage({ searchParams }: { searchParams: Promise<{ filtr
   const data = result.success ? result.data : null;
   const all = data ? data.groups.flatMap((group) => group.deliveries) : [];
   const groups = data ? data.groups.map((group) => ({ ...group, shown: group.deliveries.filter((delivery) => matchesFilter(delivery, filter)) })).filter((group) => group.shown.length > 0) : [];
+  const labels = data?.labels;
 
   return (
     <Frame
       title="Entregas"
-      subtitle="O que o fornecedor se comprometeu a entregar, o que já entregou, o que está atrasado e a qualidade de cada entrega."
+      subtitle={
+        labels
+          ? `Situação ${labels.vendor}: o que o fornecedor diz que entregou. Situação ${labels.client}: o que foi confirmado no uso. E o que está atrasado e a qualidade de cada entrega segundo a pesquisa.`
+          : undefined
+      }
       actions={
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           {capabilities.manage && <EditModeSwitch on={editing} />}
@@ -161,7 +243,7 @@ export async function HomePage({ searchParams }: { searchParams: Promise<{ filtr
           <Button variant="outline" asChild>
             <Link href={SURVEYS}>Pesquisas de qualidade</Link>
           </Button>
-          {editing && data && <DeliveryDialog groupNames={data.groupNames} />}
+          {editing && data && <DeliveryDialog groupNames={data.groupNames} labels={data.labels} />}
         </div>
       }
     >
@@ -169,30 +251,36 @@ export async function HomePage({ searchParams }: { searchParams: Promise<{ filtr
       {data && all.length === 0 && (
         <Problem message={editing ? "Nenhuma entrega cadastrada. Use “Importar lista” para trazer todas de uma vez, ou “Nova entrega” para cadastrar uma a uma." : capabilities.manage ? "Nenhuma entrega cadastrada. Ligue o modo de edição para importar a lista." : "Nenhuma entrega cadastrada ainda."} />
       )}
-      {data && all.length > 0 && (
+      {data && labels && all.length > 0 && (
         <>
           <Summary data={data} />
-          {data.summary.overdue > 0 && filter !== "overdue" && (
+          {data.summary.divergent > 0 && filter !== "divergent" && (
             <Notice tone="warning">
-              {data.summary.overdue === 1 ? "Uma entrega passou do prazo e ainda não foi entregue." : `${data.summary.overdue} entregas passaram do prazo e ainda não foram entregues.`}{" "}
-              <Link href={panelHref("overdue")} className="font-medium underline underline-offset-2">
-                Ver as atrasadas
+              {data.summary.divergent === 1
+                ? `Uma entrega está como “Entregue” na situação ${labels.vendor} e contestada na situação ${labels.client}.`
+                : `${data.summary.divergent} entregas estão como “Entregue” na situação ${labels.vendor} e contestadas na situação ${labels.client}.`}{" "}
+              <Link href={panelHref("divergent")} className="font-medium underline underline-offset-2">
+                Ver as divergências
               </Link>
             </Notice>
           )}
-          <FilterTabs current={filter} all={all} />
+          <FilterTabs current={filter} all={all} labels={labels} />
           {groups.length === 0 && <Problem message="Nenhuma entrega neste filtro." />}
           {groups.map((group) => {
-            const delivered = group.deliveries.filter((delivery) => delivery.status === "delivered").length;
-            const applicable = group.deliveries.filter((delivery) => delivery.status !== "not_applicable").length;
+            const applicable = group.deliveries.filter((delivery) => delivery.status !== "not_applicable");
+            const claimed = applicable.filter((delivery) => delivery.status === "delivered").length;
+            const accepted = applicable.filter((delivery) => isAccepted(delivery.check)).length;
             return (
               <section key={group.name} className="space-y-3">
-                <SectionTitle aside={`${delivered} de ${applicable} entregues`}>{group.name}</SectionTitle>
-                <ul className={LIST_CLASS}>
-                  {group.shown.map((delivery) => (
-                    <DeliveryRow key={delivery.id} delivery={delivery} canManage={editing} groupNames={data.groupNames} />
-                  ))}
-                </ul>
+                <SectionTitle aside={`${labels.vendor}: ${claimed} de ${applicable.length} entregues · ${labels.client}: ${accepted} de ${applicable.length} confirmadas`}>{group.name}</SectionTitle>
+                <div className="overflow-hidden rounded-lg border bg-card">
+                  <ListHead labels={labels} editing={editing} />
+                  <ul className="divide-y">
+                    {group.shown.map((delivery) => (
+                      <DeliveryRow key={delivery.id} delivery={delivery} editing={editing} data={data} />
+                    ))}
+                  </ul>
+                </div>
               </section>
             );
           })}
@@ -235,7 +323,7 @@ export async function SurveysPage() {
     >
       {!result.success && <Problem message={result.error.message} />}
       {data && data.surveys.length === 0 && (
-        <Problem message={data.candidates.length === 0 ? "Ainda não há entregas marcadas como entregues para avaliar." : "Nenhuma pesquisa criada ainda."} />
+        <Problem message={data.candidates.length === 0 ? "Ainda não há entregas confirmadas para avaliar. Só o que a instituição confirmou (com ou sem ressalvas) entra numa pesquisa." : "Nenhuma pesquisa criada ainda."} />
       )}
       {data && data.surveys.length > 0 && (
         <ul className={LIST_CLASS}>

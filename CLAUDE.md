@@ -14,7 +14,11 @@ Plugin do Venore Docks (`@venore/plugin-fem-entregas`, chave `entregas`). Valem 
   compartilhado). Mantenha os dois iguais.
 - Modo de edição (`shared/edit-mode.ts`, cookie de 8 h): só preferência de tela para quem gerencia, padrão
   visualização. Não é trava: os handlers continuam exigindo `requireCapability("manage")`.
-- O atraso nunca é gravado: `timingOf` em `shared/rules/delivery.ts` calcula na leitura.
+- Duas situações por entrega: a do fornecedor (coluna `status`) e a da instituição (`check_status`). O atraso nunca é
+  gravado: `timingOf` em `shared/rules/delivery.ts` calcula na leitura e só para quando a instituição confirma.
+- Nomes das colunas, de um protocolo e o endereço dos protocolos ficam na tabela `settings` (`shared/settings.ts`),
+  nunca no código: o nome do fornecedor e o endereço do sistema dele são dados.
+- Protocolos (`tickets`): digitados à mão hoje; uma integração futura grava na mesma tabela (chave entrega + número).
 - Comentários da pesquisa saem no resultado sem o nome de quem escreveu.
 - Migrations só com `scripts\db-generate.ps1`; nunca editar `migrations/meta/_journal.json`.
 - Identificadores em inglês; comentários e textos de tela em português.

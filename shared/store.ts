@@ -1,9 +1,10 @@
 import "server-only";
-import { and, asc, avg, count, countDistinct, desc, eq, inArray, isNotNull, max } from "drizzle-orm";
+import { and, asc, count, countDistinct, desc, eq, inArray, max } from "drizzle-orm";
 import { db } from "@venore/plugin-sdk";
-import { answers, deliveries, members, surveyItems, surveys } from "../database/schema";
-import type { MemberRole, Viewer } from "../contracts/types";
+import { answers, deliveries, members, settings, surveyItems, surveys, tickets } from "../database/schema";
+import type { MemberRole, Ticket, Viewer } from "../contracts/types";
 import type { DeliveryValues } from "./rules/delivery";
+import type { TallyRow } from "./rules/tally";
 
 // Único ponto de acesso ao banco do plugin (schema `entregas`). Sem regra de negócio: quem decide é o service.
 
@@ -11,6 +12,30 @@ export type DeliveryRow = typeof deliveries.$inferSelect;
 export type SurveyRow = typeof surveys.$inferSelect;
 export type AnswerRow = typeof answers.$inferSelect;
 export type MemberRow = typeof members.$inferSelect;
+export type TicketRow = typeof tickets.$inferSelect;
+
+/** O que se grava de uma entrega, com quem mudou a situação da instituição. */
+export type DeliveryRecord = DeliveryValues & { checkedByName: string | null };
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+// ---- ajustes
+
+export async function listSettings(): Promise<Record<string, string>> {
+  const rows = await db.select().from(settings);
+  return Object.fromEntries(rows.map((row) => [row.key, row.value]));
+}
+
+/** Grava os ajustes; valor null apaga a chave. Tudo ou nada. */
+export async function saveSettings(values: Record<string, string | null>): Promise<void> {
+  const now = new Date();
+  await db.transaction(async (tx) => {
+    for (const [key, value] of Object.entries(values)) {
+      if (value === null) await tx.delete(settings).where(eq(settings.key, key));
+      else await tx.insert(settings).values({ key, value, updatedAt: now }).onConflictDoUpdate({ target: settings.key, set: { value, updatedAt: now } });
+    }
+  });
+}
 
 // ---- lista de acesso
 
@@ -52,27 +77,59 @@ async function nextPosition(): Promise<number> {
   return (row?.last ?? 0) + 10;
 }
 
-export async function insertDelivery(values: DeliveryValues): Promise<DeliveryRow> {
-  const [row] = await db
-    .insert(deliveries)
-    .values({ ...values, position: await nextPosition() })
-    .returning();
-  return row;
+/** Troca a lista de protocolos de uma entrega pela recebida (na ordem recebida). */
+async function replaceTickets(tx: Tx, deliveryId: string, list: readonly Ticket[]): Promise<void> {
+  await tx.delete(tickets).where(eq(tickets.deliveryId, deliveryId));
+  if (list.length === 0) return;
+  const now = new Date();
+  await tx.insert(tickets).values(list.map((ticket, index) => ({ deliveryId, number: ticket.number, status: ticket.status, position: index, updatedAt: now })));
 }
 
-/** Vários de uma vez (importação), na ordem recebida, depois dos que já existem. */
-export async function insertDeliveries(list: readonly DeliveryValues[]): Promise<number> {
+export async function listTickets(): Promise<TicketRow[]> {
+  return db.select().from(tickets).orderBy(asc(tickets.deliveryId), asc(tickets.position));
+}
+
+export async function insertDelivery(values: DeliveryRecord, list: readonly Ticket[]): Promise<DeliveryRow> {
+  const position = await nextPosition();
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(deliveries)
+      .values({ ...values, position })
+      .returning();
+    await replaceTickets(tx, row.id, list);
+    return row;
+  });
+}
+
+function withoutTickets<T extends { tickets: unknown }>(entry: T): Omit<T, "tickets"> {
+  const copy: Partial<T> = { ...entry };
+  delete copy.tickets;
+  return copy as Omit<T, "tickets">;
+}
+
+/** Vários de uma vez (importação), na ordem recebida, depois dos que já existem. Tudo ou nada. */
+export async function insertDeliveries(list: readonly (DeliveryRecord & { tickets: readonly Ticket[] })[]): Promise<number> {
   if (list.length === 0) return 0;
   const start = await nextPosition();
-  await db.insert(deliveries).values(list.map((values, index) => ({ ...values, position: start + index * 10 })));
+  await db.transaction(async (tx) => {
+    const rows = await tx
+      .insert(deliveries)
+      .values(list.map((entry, index) => ({ ...withoutTickets(entry), position: start + index * 10 })))
+      .returning({ id: deliveries.id });
+    for (const [index, row] of rows.entries()) await replaceTickets(tx, row.id, list[index].tickets);
+  });
   return list.length;
 }
 
-export async function updateDelivery(id: string, values: DeliveryValues): Promise<void> {
-  await db
-    .update(deliveries)
-    .set({ ...values, updatedAt: new Date() })
-    .where(eq(deliveries.id, id));
+/** Atualiza a entrega; `list` = a lista completa de protocolos (undefined mantém a gravada). */
+export async function updateDelivery(id: string, values: DeliveryRecord, list?: readonly Ticket[]): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx
+      .update(deliveries)
+      .set({ ...values, updatedAt: new Date() })
+      .where(eq(deliveries.id, id));
+    if (list) await replaceTickets(tx, id, list);
+  });
 }
 
 /** Apaga a entrega; as respostas e a presença dela em pesquisas vão junto (FK com cascade). */
@@ -80,14 +137,13 @@ export async function deleteDelivery(id: string): Promise<void> {
   await db.delete(deliveries).where(eq(deliveries.id, id));
 }
 
-/** Nota média e número de notas de cada entrega avaliada, somando todas as pesquisas. Resposta só com texto não conta. */
-export async function listQuality(): Promise<{ deliveryId: string; average: number; responses: number }[]> {
-  const rows = await db
-    .select({ deliveryId: answers.deliveryId, average: avg(answers.score), responses: count(answers.score) })
+/** Todas as respostas, com a pesquisa de cada uma, para o totalizador do painel (pesquisas mais antigas primeiro). */
+export async function listTallyRows(): Promise<TallyRow[]> {
+  return db
+    .select({ deliveryId: answers.deliveryId, surveyToken: surveys.token, surveyTitle: surveys.title, score: answers.score, comment: answers.comment })
     .from(answers)
-    .where(isNotNull(answers.score))
-    .groupBy(answers.deliveryId);
-  return rows.map((row) => ({ deliveryId: row.deliveryId, average: Number(row.average ?? 0), responses: row.responses }));
+    .innerJoin(surveys, eq(answers.surveyId, surveys.id))
+    .orderBy(asc(surveys.createdAt), asc(answers.updatedAt));
 }
 
 // ---- pesquisas

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.0
+
+- Duas situações por entrega: a do **fornecedor** (o que ele diz: entregue, em andamento, não iniciado, não informado,
+  não se aplica) e a da **instituição** (o que ela confirmou no uso: confirmada, com ressalvas, não entregue, não
+  encontrada, aguardando, sem validação), com dia, observação e quem validou. A situação que já estava gravada vira a
+  do fornecedor; a da instituição começa "Sem validação".
+- O atraso só para quando a instituição confirma. Divergência = o fornecedor diz entregue e a instituição contesta;
+  ganha contador, aviso e filtro, junto com "A validar".
+- Totalizador da pesquisa em cada entrega: média, notas, textos e distribuição de 1 a 10; ao abrir, o resultado de
+  cada pesquisa e os textos. Pesquisa nova só com o que a instituição confirmou.
+- Protocolos do sistema do fornecedor ligados a cada entrega (vários por entrega), com situação; viram link quando o
+  endereço está configurado. A importação aceita `protocolos`.
+- `/admin/entregas` ganha "Nomes no painel": os nomes das duas colunas, de um protocolo e o endereço dos protocolos
+  (ficam só no banco).
+
 ## 0.4.0
 
 - Pesquisa com nota de 1 a 10 (era de 1 a 5). As notas já dadas viram o dobro, para não misturar escalas.

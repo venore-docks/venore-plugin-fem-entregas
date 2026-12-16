@@ -12,5 +12,5 @@ export async function importDeliveriesHandler(input: { json?: unknown }): Promis
   if (!access.success) return access;
   if (typeof input.json !== "string" || !input.json.trim()) return failure("VALIDATION", "Cole a lista de entregas em JSON.");
   if (input.json.length > MAX_LENGTH) return failure("VALIDATION", "O texto é grande demais.");
-  return importDeliveries(input.json);
+  return importDeliveries(access.data.viewer, input.json);
 }

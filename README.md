@@ -1,13 +1,14 @@
 # Entregas (plugin do Venore Docks)
 
-Acompanha o que um fornecedor se comprometeu a entregar: o que está **previsto em contrato**, o que já foi
-**entregue**, o que está **atrasado** e qual a **qualidade** de cada entrega, medida por uma pesquisa interna.
+Acompanha o que um fornecedor se comprometeu a entregar: o que está **previsto em contrato**, o que **o fornecedor
+diz** que entregou, o que **a instituição confirmou** no uso, o que está **atrasado** e qual a **qualidade** de cada
+entrega, medida por uma pesquisa interna.
 
 ## Telas
 
 | Endereço | O que é | Quem abre |
 |---|---|---|
-| `/admin/entregas` | Quem acessa o painel, e com que papel | permissão `entregas.configurar` (ou superadmin) |
+| `/admin/entregas` | Quem acessa o painel, e com que papel; nomes das colunas e endereço dos protocolos | permissão `entregas.configurar` (ou superadmin) |
 | `/entregas` | Painel: resumo, filtros e as entregas por grupo, com prazo, atraso e nota | quem está na lista de acesso (ou superadmin) |
 | `/entregas/pesquisas` | Lista das pesquisas de qualidade | idem |
 | `/entregas/pesquisa/<código>` | O link que vai para quem responde | qualquer pessoa logada no portal |
@@ -15,15 +16,25 @@ Acompanha o que um fornecedor se comprometeu a entregar: o que está **previsto 
 
 ## Como funciona
 
-- **Entrega**: nome, grupo, se está prevista em contrato (e onde), situação, prazo, dia da entrega e observação.
-  O atraso não é digitado: sai do prazo, do dia da entrega e do dia de hoje.
-- **Pesquisa**: quem gerencia escolhe as entregas de uma área (só as já entregues) e recebe um link. O gestor da
+- **Entrega**: nome, grupo, se está prevista em contrato (e onde), prazo, observação e duas situações:
+  - **do fornecedor** (o que ele diz): entregue, em andamento, não iniciado, não informado, não se aplica, e o dia em
+    que diz ter entregue;
+  - **da instituição** (o que ela confirmou no uso): confirmada, com ressalvas, não entregue, não encontrada,
+    aguardando, sem validação, com dia, observação curta e quem validou (o nome de quem mudou a situação).
+- **Atraso** não é digitado e só para quando a instituição confirma (com ou sem ressalvas). **Divergência**: o
+  fornecedor diz entregue e a instituição contesta (não entregue ou não encontrada). **A validar**: o fornecedor diz
+  entregue e a instituição ainda não olhou.
+- **Protocolos**: cada entrega pode ter vários protocolos (chamados) do sistema do fornecedor, com número e situação.
+  Por enquanto são digitados à mão; com o endereço configurado em `/admin/entregas` (com `{numero}`), viram link.
+  Uma integração com o sistema do fornecedor gravaria na mesma tabela (`entregas.tickets`, chave = entrega + número).
+- **Pesquisa**: quem gerencia escolhe as entregas de uma área (só as confirmadas pela instituição) e recebe um link. O gestor da
   área responde sozinho ou repassa o link para a equipe. Cada pessoa responde uma vez, com a conta do portal, e pode
   voltar para ajustar enquanto a pesquisa estiver aberta. Por entrega: nota de 1 a 10 e texto livre sem limite de
   tamanho, os dois opcionais.
 - **Resultado**: média e número de respostas por entrega, e os comentários sem o nome de quem escreveu. Quem tem
-  acesso ao painel vê sempre; ao **publicar**, quem tem o link da pesquisa também vê. A nota de cada entrega no painel
-  é a média de todas as respostas que ela recebeu.
+  acesso ao painel vê sempre; ao **publicar**, quem tem o link da pesquisa também vê. No painel, cada entrega tem um
+  **totalizador** de todas as pesquisas: média, notas, textos e a distribuição de 1 a 10; ao abrir, o resultado de
+  cada pesquisa e os textos.
 
 ## Acesso
 
@@ -43,8 +54,8 @@ pessoas são escolhidas pelo mesmo seletor das outras telas do portal (contas ap
 
 ## Dados
 
-Este repositório é público e **não guarda dados de contrato**: a lista de entregas fica só no banco do portal
-(schema `entregas`). Para carregar a lista de uma vez, use **Importar lista** no painel e cole um JSON:
+Este repositório é público e **não guarda dados de contrato**: a lista de entregas, o nome do fornecedor (o nome da
+coluna) e o endereço do sistema dele ficam só no banco do portal (schema `entregas`). Para carregar a lista de uma vez, use **Importar lista** no painel e cole um JSON:
 
 ```json
 [
@@ -56,12 +67,19 @@ Este repositório é público e **não guarda dados de contrato**: a lista de en
     "situacao": "entregue",
     "prazo": "2026-04-22",
     "entregueEm": "2026-03-10",
-    "obs": ""
+    "obs": "",
+    "validacao": "com ressalvas",
+    "validadoEm": "2026-03-20",
+    "obsInstituicao": "Conciliação ainda manual",
+    "protocolos": ["12345", { "numero": "12346", "situacao": "resolvido" }]
   }
 ]
 ```
 
-Situações aceitas: `entregue`, `em andamento`, `não entregue`, `a confirmar`, `não se aplica`. A importação só
+Situação do fornecedor (`situacao`): `entregue`, `em andamento`, `não iniciado`, `não informado` (o padrão),
+`não se aplica`. Situação da instituição (`validacao`, opcional): `confirmada`, `com ressalvas`, `não entregue`,
+`não encontrada`, `aguardando`, `sem validação` (o padrão). Protocolo: número, ou `{ numero, situacao }` com
+`aberto` (o padrão), `em atendimento`, `aguardando retorno`, `resolvido`, `cancelado`. A importação só
 acrescenta; um item inválido cancela a importação inteira.
 
 ## Desenvolvimento

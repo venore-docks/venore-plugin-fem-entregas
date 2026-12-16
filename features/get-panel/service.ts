@@ -1,13 +1,17 @@
 import "server-only";
 import type { OperationResult } from "@venore/plugin-sdk";
-import type { DeliveryStatus, DeliveryView, PanelData } from "../../contracts/types";
+import type { CheckStatus, DeliveryStatus, DeliveryView, PanelData, SurveyTally, Ticket, TicketView } from "../../contracts/types";
 import { todayIso } from "../../shared/dates";
 import { ok } from "../../shared/results";
-import { isStatus, summarize, timingOf } from "../../shared/rules/delivery";
-import { listDeliveries, listQuality, type DeliveryRow } from "../../shared/store";
+import { isCheck, isDivergent, isStatus, summarize, timingOf } from "../../shared/rules/delivery";
+import { tallyAnswers } from "../../shared/rules/tally";
+import { isTicketStatus, toTicketViews } from "../../shared/rules/ticket";
+import { readSettings } from "../../shared/settings";
+import { listDeliveries, listTallyRows, listTickets, type DeliveryRow } from "../../shared/store";
 
-export function toView(row: DeliveryRow, today: string, quality: DeliveryView["quality"]): DeliveryView {
-  const status: DeliveryStatus = isStatus(row.status) ? row.status : "unconfirmed";
+export function toView(row: DeliveryRow, today: string, tally: SurveyTally | null, tickets: TicketView[]): DeliveryView {
+  const status: DeliveryStatus = isStatus(row.status) ? row.status : "not_reported";
+  const check: CheckStatus = isCheck(row.checkStatus) ? row.checkStatus : "unvalidated";
   return {
     id: row.id,
     groupName: row.groupName,
@@ -15,21 +19,33 @@ export function toView(row: DeliveryRow, today: string, quality: DeliveryView["q
     inContract: row.inContract,
     contractRef: row.contractRef,
     status,
-    dueDate: row.dueDate,
     deliveredOn: row.deliveredOn,
+    check,
+    checkedOn: row.checkedOn,
+    checkedBy: row.checkedByName,
+    checkNote: row.checkNote,
+    dueDate: row.dueDate,
     notes: row.notes,
-    timing: timingOf({ status, dueDate: row.dueDate, deliveredOn: row.deliveredOn }, today),
-    // A nota só vale para o que foi entregue.
-    quality: status === "delivered" ? quality : null,
+    timing: timingOf({ status, check, dueDate: row.dueDate, deliveredOn: row.deliveredOn, checkedOn: row.checkedOn }, today),
+    divergent: isDivergent({ status, check }),
+    tickets,
+    quality: tally && tally.average !== null ? { average: tally.average, responses: tally.scores } : null,
+    tally,
   };
 }
 
-/** O painel: todas as entregas por grupo (na ordem em que cada grupo aparece), com prazo e nota calculados. */
+/** O painel: todas as entregas por grupo (na ordem em que cada grupo aparece), com prazo, protocolos e o totalizador da pesquisa. */
 export async function getPanel(): Promise<OperationResult<PanelData>> {
-  const [rows, quality] = await Promise.all([listDeliveries(), listQuality()]);
-  const byDelivery = new Map(quality.map((entry) => [entry.deliveryId, { average: Math.round(entry.average * 10) / 10, responses: entry.responses }]));
+  const [rows, tallyRows, ticketRows, settings] = await Promise.all([listDeliveries(), listTallyRows(), listTickets(), readSettings()]);
+  const tallies = tallyAnswers(tallyRows);
+  const ticketsByDelivery = new Map<string, Ticket[]>();
+  for (const ticket of ticketRows) {
+    const list = ticketsByDelivery.get(ticket.deliveryId) ?? [];
+    list.push({ number: ticket.number, status: isTicketStatus(ticket.status) ? ticket.status : "open" });
+    ticketsByDelivery.set(ticket.deliveryId, list);
+  }
   const today = todayIso();
-  const views = rows.map((row) => toView(row, today, byDelivery.get(row.id) ?? null));
+  const views = rows.map((row) => toView(row, today, tallies.get(row.id) ?? null, toTicketViews(ticketsByDelivery.get(row.id) ?? [], settings.ticketUrl)));
 
   const groups: PanelData["groups"] = [];
   for (const view of views) {
@@ -37,5 +53,5 @@ export async function getPanel(): Promise<OperationResult<PanelData>> {
     if (group) group.deliveries.push(view);
     else groups.push({ name: view.groupName, deliveries: [view] });
   }
-  return ok({ summary: summarize(views), groups, groupNames: groups.map((group) => group.name) });
+  return ok({ labels: { vendor: settings.vendor, client: settings.client, ticket: settings.ticket }, summary: summarize(views), groups, groupNames: groups.map((group) => group.name) });
 }

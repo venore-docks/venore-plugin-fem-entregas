@@ -10,7 +10,7 @@ export async function saveDeliveryHandler(input: SaveDeliveryInput): Promise<Ope
   const access = await requireCapability("manage");
   if (!access.success) return access;
   if (input.id !== undefined && !isId(input.id)) return failure("VALIDATION", "Entrega inválida.");
-  return saveDelivery(input);
+  return saveDelivery(access.data.viewer, input);
 }
 
 export async function removeDeliveryHandler(input: { id?: unknown }): Promise<OperationResult<{ id: string }>> {

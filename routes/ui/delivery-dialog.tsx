@@ -1,31 +1,50 @@
 "use client";
 
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, Input, Textarea } from "@venore/plugin-sdk/ui";
-import type { DeliveryStatus, DeliveryView } from "../../contracts/types";
-import { STATUSES, STATUS_LABEL } from "../../shared/rules/delivery";
+import type { CheckStatus, DeliveryStatus, DeliveryView, Labels, TicketStatus } from "../../contracts/types";
+import { CHECKS, CHECK_LABEL, STATUSES, STATUS_LABEL } from "../../shared/rules/delivery";
+import { TICKET_LABEL, TICKET_STATUSES } from "../../shared/rules/ticket";
 import { removeDeliveryAction, saveDeliveryAction } from "../actions";
 import { CHECK, FIELD, LABEL, LABEL_TEXT } from "./fields";
 import { useRun } from "./use-run";
 
-// Cadastro de uma entrega: nova (botão da página) ou existente (botão "Editar" da linha). Apagar leva junto as notas
-// que a entrega recebeu, por isso pede um segundo clique.
-export function DeliveryDialog({ delivery, groupNames }: { delivery?: DeliveryView; groupNames: string[] }) {
+type TicketDraft = { key: number; number: string; status: TicketStatus };
+
+const FIELDSET = "space-y-3 rounded-lg border p-3";
+const LEGEND = "px-1 text-sm font-medium text-foreground";
+
+// Cadastro de uma entrega: nova (botão da página) ou existente (botão "Editar" da linha). Duas situações lado a lado:
+// a do fornecedor (o que ele diz) e a da instituição (o que ela confirmou), mais os protocolos abertos no sistema do
+// fornecedor. Apagar leva junto as notas e os protocolos, por isso pede um segundo clique.
+export function DeliveryDialog({ delivery, groupNames, labels }: { delivery?: DeliveryView; groupNames: string[]; labels: Labels }) {
   const { busy, run } = useRun();
   const [open, setOpen] = useState(false);
-  const [status, setStatus] = useState<DeliveryStatus>(delivery?.status ?? "unconfirmed");
+  const [status, setStatus] = useState<DeliveryStatus>(delivery?.status ?? "not_reported");
+  const [check, setCheck] = useState<CheckStatus>(delivery?.check ?? "unvalidated");
   const [inContract, setInContract] = useState(delivery?.inContract ?? true);
+  const [tickets, setTickets] = useState<TicketDraft[]>([]);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const listId = `entregas-grupos-${delivery?.id ?? "novo"}`;
 
   function change(next: boolean) {
     setOpen(next);
     if (next) {
-      setStatus(delivery?.status ?? "unconfirmed");
+      setStatus(delivery?.status ?? "not_reported");
+      setCheck(delivery?.check ?? "unvalidated");
       setInContract(delivery?.inContract ?? true);
+      setTickets((delivery?.tickets ?? []).map((ticket, index) => ({ key: index, number: ticket.number, status: ticket.status })));
       setConfirmRemove(false);
     }
+  }
+
+  function patchTicket(key: number, patch: Partial<TicketDraft>) {
+    setTickets((current) => current.map((ticket) => (ticket.key === key ? { ...ticket, ...patch } : ticket)));
+  }
+
+  function addTicket() {
+    setTickets((current) => [...current, { key: Math.max(-1, ...current.map((ticket) => ticket.key)) + 1, number: "", status: "open" }]);
   }
 
   function save(form: FormData) {
@@ -39,9 +58,13 @@ export function DeliveryDialog({ delivery, groupNames }: { delivery?: DeliveryVi
           inContract,
           contractRef: text("contractRef"),
           status,
-          dueDate: text("dueDate") || null,
           deliveredOn: text("deliveredOn") || null,
+          check,
+          checkedOn: text("checkedOn") || null,
+          checkNote: text("checkNote"),
+          dueDate: text("dueDate") || null,
           notes: text("notes"),
+          tickets: tickets.map((ticket) => ({ number: ticket.number, status: ticket.status })),
         }),
       { message: delivery ? "Entrega atualizada." : "Entrega cadastrada.", onDone: () => setOpen(false) },
     );
@@ -74,7 +97,7 @@ export function DeliveryDialog({ delivery, groupNames }: { delivery?: DeliveryVi
         <form action={save} className="space-y-4">
           <DialogHeader>
             <DialogTitle>{delivery ? "Editar entrega" : "Nova entrega"}</DialogTitle>
-            <DialogDescription>O atraso é calculado sozinho, a partir do prazo e do dia da entrega.</DialogDescription>
+            <DialogDescription>O atraso é calculado sozinho: conta até a {labels.client} confirmar a entrega.</DialogDescription>
           </DialogHeader>
 
           <label className={LABEL}>
@@ -102,38 +125,103 @@ export function DeliveryDialog({ delivery, groupNames }: { delivery?: DeliveryVi
             </label>
           )}
 
-          <div className="grid gap-4 sm:grid-cols-3">
-            <label className={LABEL}>
-              <span className={LABEL_TEXT}>Situação</span>
-              <select className={FIELD} value={status} onChange={(event) => setStatus(event.target.value as DeliveryStatus)}>
-                {STATUSES.map((value) => (
-                  <option key={value} value={value}>
-                    {STATUS_LABEL[value]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className={LABEL}>
-              <span className={LABEL_TEXT}>Prazo</span>
-              <input type="date" name="dueDate" className={FIELD} defaultValue={delivery?.dueDate ?? ""} />
-            </label>
-            {status === "delivered" && (
+          <label className={`${LABEL} sm:w-1/2`}>
+            <span className={LABEL_TEXT}>Prazo</span>
+            <input type="date" name="dueDate" className={FIELD} defaultValue={delivery?.dueDate ?? ""} />
+          </label>
+
+          <fieldset className={FIELDSET}>
+            <legend className={LEGEND}>Situação {labels.vendor}</legend>
+            <div className="grid gap-3 sm:grid-cols-2">
               <label className={LABEL}>
-                <span className={LABEL_TEXT}>Entregue em</span>
-                <input type="date" name="deliveredOn" className={FIELD} defaultValue={delivery?.deliveredOn ?? ""} />
+                <span className={LABEL_TEXT}>O que o fornecedor diz</span>
+                <select className={FIELD} value={status} onChange={(event) => setStatus(event.target.value as DeliveryStatus)}>
+                  {STATUSES.map((value) => (
+                    <option key={value} value={value}>
+                      {STATUS_LABEL[value]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {status === "delivered" && (
+                <label className={LABEL}>
+                  <span className={LABEL_TEXT}>Diz que entregou em</span>
+                  <input type="date" name="deliveredOn" className={FIELD} defaultValue={delivery?.deliveredOn ?? ""} />
+                </label>
+              )}
+            </div>
+          </fieldset>
+
+          <fieldset className={FIELDSET}>
+            <legend className={LEGEND}>Situação {labels.client}</legend>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className={LABEL}>
+                <span className={LABEL_TEXT}>O que foi confirmado no uso</span>
+                <select className={FIELD} value={check} onChange={(event) => setCheck(event.target.value as CheckStatus)}>
+                  {CHECKS.map((value) => (
+                    <option key={value} value={value}>
+                      {CHECK_LABEL[value]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {check !== "unvalidated" && (
+                <label className={LABEL}>
+                  <span className={LABEL_TEXT}>Validada em (vazio = hoje)</span>
+                  <input type="date" name="checkedOn" className={FIELD} defaultValue={delivery?.checkedOn ?? ""} />
+                </label>
+              )}
+            </div>
+            {check !== "unvalidated" && (
+              <label className={LABEL}>
+                <span className={LABEL_TEXT}>Observação curta (aparece no painel)</span>
+                <Input name="checkNote" maxLength={300} defaultValue={delivery?.checkNote ?? ""} placeholder="Ex.: funciona, mas a conciliação ainda é manual" />
               </label>
             )}
-          </div>
+            {delivery?.checkedBy && check === delivery.check && <p className="text-xs text-muted-foreground">Validada por {delivery.checkedBy}. Ao mudar a situação, fica o seu nome.</p>}
+          </fieldset>
+
+          <fieldset className={FIELDSET}>
+            <legend className={LEGEND}>{labels.ticket}s no sistema do fornecedor</legend>
+            {tickets.length === 0 && <p className="text-sm text-muted-foreground">Nenhum. Uma entrega pode ter vários.</p>}
+            {tickets.map((ticket, index) => (
+              <div key={ticket.key} className="flex items-center gap-2">
+                <Input
+                  aria-label={`Número do ${labels.ticket.toLowerCase()} ${index + 1}`}
+                  value={ticket.number}
+                  maxLength={40}
+                  inputMode="numeric"
+                  placeholder="Número"
+                  className="min-w-0 flex-1"
+                  onChange={(event) => patchTicket(ticket.key, { number: event.target.value })}
+                />
+                <select aria-label={`Situação do ${labels.ticket.toLowerCase()} ${index + 1}`} className={`${FIELD} w-44 shrink-0`} value={ticket.status} onChange={(event) => patchTicket(ticket.key, { status: event.target.value as TicketStatus })}>
+                  {TICKET_STATUSES.map((value) => (
+                    <option key={value} value={value}>
+                      {TICKET_LABEL[value]}
+                    </option>
+                  ))}
+                </select>
+                <Button type="button" variant="ghost" size="icon" aria-label={`Tirar o ${labels.ticket.toLowerCase()} ${ticket.number || index + 1}`} onClick={() => setTickets((current) => current.filter((item) => item.key !== ticket.key))}>
+                  <X className="size-4" aria-hidden />
+                </Button>
+              </div>
+            ))}
+            <Button type="button" variant="outline" size="sm" onClick={addTicket}>
+              <Plus className="size-4" aria-hidden />
+              Adicionar {labels.ticket.toLowerCase()}
+            </Button>
+          </fieldset>
 
           <label className={LABEL}>
             <span className={LABEL_TEXT}>Observação</span>
-            <Textarea name="notes" rows={3} maxLength={2000} defaultValue={delivery?.notes ?? ""} />
+            <Textarea name="notes" rows={2} maxLength={2000} defaultValue={delivery?.notes ?? ""} />
           </label>
 
           <DialogFooter className="gap-2 sm:justify-between">
             {delivery ? (
               <Button type="button" variant="ghost" className="text-destructive hover:text-destructive" onClick={remove} disabled={busy}>
-                {confirmRemove ? "Apagar mesmo? As notas vão junto" : "Apagar"}
+                {confirmRemove ? "Apagar mesmo? Notas e protocolos vão junto" : "Apagar"}
               </Button>
             ) : (
               <span />

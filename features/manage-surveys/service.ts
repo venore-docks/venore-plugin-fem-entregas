@@ -3,17 +3,23 @@ import type { OperationResult } from "@venore/plugin-sdk";
 import type { SurveysData, Viewer } from "../../contracts/types";
 import { newSurveyToken } from "../../shared/codes";
 import { failure, ok } from "../../shared/results";
+import { isAccepted, isCheck } from "../../shared/rules/delivery";
 import { cleanText } from "../../shared/rules/text";
 import { deleteSurvey, findSurvey, insertSurvey, listDeliveries, listSurveys, updateSurvey } from "../../shared/store";
 
 const NOT_FOUND = failure("NOT_FOUND", "Pesquisa não encontrada.");
 
-/** As pesquisas e as entregas que podem entrar numa nova (só o que foi entregue tem qualidade para avaliar). */
+/** Só o que a instituição confirmou (com ou sem ressalvas) tem qualidade para avaliar. */
+function canBeSurveyed(delivery: { checkStatus: string }): boolean {
+  return isCheck(delivery.checkStatus) && isAccepted(delivery.checkStatus);
+}
+
+/** As pesquisas e as entregas que podem entrar numa nova. */
 export async function listSurveysData(): Promise<OperationResult<SurveysData>> {
   const [rows, deliveries] = await Promise.all([listSurveys(), listDeliveries()]);
   const candidates: SurveysData["candidates"] = [];
   for (const delivery of deliveries) {
-    if (delivery.status !== "delivered") continue;
+    if (!canBeSurveyed(delivery)) continue;
     const entry = { id: delivery.id, title: delivery.title };
     const group = candidates.find((candidate) => candidate.name === delivery.groupName);
     if (group) group.deliveries.push(entry);
@@ -34,14 +40,14 @@ export async function listSurveysData(): Promise<OperationResult<SurveysData>> {
   });
 }
 
-/** Cria a pesquisa com as entregas escolhidas e devolve o código do link. Só entra o que está entregue. */
+/** Cria a pesquisa com as entregas escolhidas e devolve o código do link. Só entra o que a instituição confirmou. */
 export async function createSurvey(viewer: Viewer, input: { title: unknown; deliveryIds: readonly string[] }): Promise<OperationResult<{ token: string }>> {
   const title = cleanText(input.title, 120);
   if (!title) return failure("VALIDATION", "Dê um nome à pesquisa (por exemplo, a área que vai responder).");
   const wanted = new Set(input.deliveryIds);
   if (wanted.size === 0) return failure("VALIDATION", "Escolha ao menos uma entrega.");
-  const delivered = new Set((await listDeliveries()).filter((delivery) => delivery.status === "delivered").map((delivery) => delivery.id));
-  if ([...wanted].some((id) => !delivered.has(id))) return failure("VALIDATION", "Só entregas já entregues entram na pesquisa. Atualize a página.");
+  const accepted = new Set((await listDeliveries()).filter(canBeSurveyed).map((delivery) => delivery.id));
+  if ([...wanted].some((id) => !accepted.has(id))) return failure("VALIDATION", "Só entregas confirmadas entram na pesquisa. Atualize a página.");
   const row = await insertSurvey({ token: newSurveyToken(), title, createdBy: viewer, deliveryIds: [...wanted] });
   return ok({ token: row.token });
 }

@@ -16,7 +16,28 @@ export type Person = { email: string; name: string };
 
 export type MemberView = Person & { role: MemberRole; addedAt: string };
 
-export type DeliveryStatus = "delivered" | "in_progress" | "not_delivered" | "unconfirmed" | "not_applicable";
+/** O que o fornecedor diz da entrega (Situação do fornecedor). */
+export type DeliveryStatus = "delivered" | "in_progress" | "not_started" | "not_reported" | "not_applicable";
+
+/** O que a instituição confirmou no uso (Situação da instituição). */
+export type CheckStatus = "confirmed" | "with_issues" | "not_delivered" | "not_found" | "waiting" | "unvalidated";
+
+/**
+ * Nomes que aparecem na tela, configurados em /admin/entregas para o nome do fornecedor e do sistema dele não irem
+ * para o código: as duas colunas de situação e como se chama um protocolo (chamado) do sistema do fornecedor.
+ */
+export type Labels = { vendor: string; client: string; ticket: string };
+
+/** Ajustes de /admin/entregas. `ticketUrl` = endereço de um protocolo, com {numero} no lugar do número. */
+export type PanelSettings = Labels & { ticketUrl: string | null };
+
+/** Situação de um protocolo aberto no sistema do fornecedor. */
+export type TicketStatus = "open" | "in_progress" | "waiting" | "resolved" | "cancelled";
+
+export type Ticket = { number: string; status: TicketStatus };
+
+/** O protocolo na tela: com link quando o endereço está configurado. */
+export type TicketView = Ticket & { url: string | null };
 
 /** Como a entrega está em relação ao prazo. Calculado na leitura, nunca gravado. */
 export type Timing =
@@ -30,41 +51,69 @@ export type Timing =
 /** Nota média (1 a 10) e quantas notas a compõem. null = ninguém deu nota. */
 export type Quality = { average: number; responses: number } | null;
 
+/** O totalizador da pesquisa de uma entrega, somando todas as pesquisas em que ela entrou. */
+export type SurveyTally = {
+  /** Média das notas; null quando só há textos. */
+  average: number | null;
+  scores: number;
+  texts: number;
+  /** Quantas notas 1, 2, …, 10 (posição 0 = nota 1). */
+  distribution: number[];
+  bySurvey: { token: string; title: string; average: number | null; scores: number; texts: number }[];
+  /** Os textos, sem o nome de quem escreveu. */
+  comments: string[];
+};
+
 export type DeliveryView = {
   id: string;
   groupName: string;
   title: string;
   inContract: boolean;
   contractRef: string | null;
+  /** Situação do fornecedor e o dia em que ele diz que entregou. */
   status: DeliveryStatus;
-  dueDate: string | null;
   deliveredOn: string | null;
+  /** Situação da instituição: o que ela confirmou, quando, por quem e a observação. */
+  check: CheckStatus;
+  checkedOn: string | null;
+  checkedBy: string | null;
+  checkNote: string | null;
+  dueDate: string | null;
   notes: string | null;
   timing: Timing;
+  /** O fornecedor diz que entregou e a instituição contesta (não entregue ou não encontrada). */
+  divergent: boolean;
+  /** Protocolos do sistema do fornecedor ligados a esta entrega (pode haver vários). */
+  tickets: TicketView[];
   quality: Quality;
+  tally: SurveyTally | null;
 };
 
 export type PanelSummary = {
   total: number;
   /** Total sem as que não se aplicam. */
   applicable: number;
-  delivered: number;
-  inProgress: number;
-  /** Não entregues ou a confirmar. */
-  pending: number;
-  /** Fora do prazo e ainda não entregues. */
+  /** O fornecedor diz que entregou. */
+  claimed: number;
+  /** A instituição confirmou (com ou sem ressalvas). */
+  accepted: number;
+  /** O fornecedor diz que entregou e a instituição ainda não validou. */
+  toValidate: number;
+  divergent: number;
+  /** Fora do prazo e ainda não confirmadas pela instituição. */
   overdue: number;
-  /** Entregues com atraso. */
+  /** Confirmadas depois do prazo. */
   deliveredLate: number;
   inContract: number;
-  /** Entregues que já têm nota. */
+  /** Confirmadas que já têm nota. */
   rated: number;
   average: number | null;
 };
 
-export type PanelFilter = "all" | "delivered" | "in_progress" | "pending" | "overdue" | "unrated";
+export type PanelFilter = "all" | "divergent" | "to_validate" | "accepted" | "in_progress" | "overdue" | "unrated";
 
 export type PanelData = {
+  labels: Labels;
   summary: PanelSummary;
   groups: { name: string; deliveries: DeliveryView[] }[];
   groupNames: string[];
@@ -77,9 +126,14 @@ export type SaveDeliveryInput = {
   inContract: boolean;
   contractRef?: string | null;
   status: DeliveryStatus;
-  dueDate?: string | null;
   deliveredOn?: string | null;
+  check: CheckStatus;
+  checkedOn?: string | null;
+  checkNote?: string | null;
+  dueDate?: string | null;
   notes?: string | null;
+  /** A lista completa: substitui a que estava gravada. */
+  tickets?: Ticket[];
 };
 
 export type SurveySummary = {
@@ -95,7 +149,7 @@ export type SurveySummary = {
 
 export type SurveysData = {
   surveys: SurveySummary[];
-  /** Entregas que podem entrar numa pesquisa nova (as entregues), por grupo. */
+  /** Entregas que podem entrar numa pesquisa nova (as confirmadas pela instituição), por grupo. */
   candidates: { name: string; deliveries: { id: string; title: string }[] }[];
 };
 

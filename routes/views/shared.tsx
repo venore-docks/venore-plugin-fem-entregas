@@ -1,8 +1,10 @@
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ExternalLink } from "lucide-react";
 import { cn } from "@venore/plugin-sdk/ui";
-import type { DeliveryStatus, Quality } from "../../contracts/types";
-import { STATUS_LABEL, qualityWord } from "../../shared/rules/delivery";
+import type { CheckStatus, DeliveryStatus, Quality, SurveyTally, TicketStatus, TicketView } from "../../contracts/types";
+import { resultsHref } from "../../shared/links";
+import { CHECK_LABEL, STATUS_LABEL, qualityWord } from "../../shared/rules/delivery";
+import { TICKET_LABEL } from "../../shared/rules/ticket";
 import { formatScore, plural } from "../../shared/rules/text";
 
 // Peças de tela comuns (servidor). Seguem a regra de design do core: lista num cartão só com divisórias, selo neutro
@@ -14,32 +16,141 @@ export const ROW_LINK_CLASS = `group ${ROW_CLASS} transition-colors hover:bg-mut
 export const EMPTY_CLASS = "rounded-lg border border-dashed p-4 text-sm text-muted-foreground";
 const BADGE_CLASS = "inline-flex shrink-0 items-center gap-1.5 rounded-full border bg-card px-2.5 py-0.5 text-xs whitespace-nowrap text-foreground";
 
-// Cor de cada situação: só a bolinha. O que falta (não entregue, a confirmar) chama atenção; o resto é neutro.
-const STATUS_DOT: Record<DeliveryStatus, string> = {
-  delivered: "bg-success",
-  in_progress: "bg-muted-foreground/50",
-  not_delivered: "bg-destructive",
-  unconfirmed: "bg-warning",
-  not_applicable: "bg-muted-foreground/50",
-};
+type Tone = "success" | "warning" | "danger" | "muted";
 
-export function StatusBadge({ status }: { status: DeliveryStatus }) {
+const DOT: Record<Tone, string> = { success: "bg-success", warning: "bg-warning", danger: "bg-destructive", muted: "bg-muted-foreground/50" };
+
+// Cor de cada situação: só a bolinha. Verde = feito; amarelo = pede olhar; vermelho = contestado; o resto é neutro.
+const STATUS_TONE: Record<DeliveryStatus, Tone> = { delivered: "success", in_progress: "muted", not_started: "muted", not_reported: "warning", not_applicable: "muted" };
+const CHECK_TONE: Record<CheckStatus, Tone> = { confirmed: "success", with_issues: "warning", not_delivered: "danger", not_found: "danger", waiting: "muted", unvalidated: "muted" };
+const TICKET_TONE: Record<TicketStatus, Tone> = { open: "warning", in_progress: "warning", waiting: "warning", resolved: "success", cancelled: "muted" };
+
+function Badge({ tone, children }: { tone: Tone; children: React.ReactNode }) {
   return (
     <span className={BADGE_CLASS}>
-      <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", STATUS_DOT[status])} />
-      {STATUS_LABEL[status]}
+      <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", DOT[tone])} />
+      {children}
     </span>
+  );
+}
+
+/** Situação do fornecedor (o que ele diz). */
+export function StatusBadge({ status }: { status: DeliveryStatus }) {
+  return <Badge tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</Badge>;
+}
+
+/** Situação da instituição (o que ela confirmou). */
+export function CheckBadge({ check }: { check: CheckStatus }) {
+  return <Badge tone={CHECK_TONE[check]}>{CHECK_LABEL[check]}</Badge>;
+}
+
+/** Os protocolos da entrega no sistema do fornecedor: número e situação, com link quando há endereço configurado. */
+export function TicketList({ tickets, label }: { tickets: TicketView[]; label: string }) {
+  if (tickets.length === 0) return null;
+  return (
+    <ul aria-label={`${label}s`} className="flex flex-wrap gap-1.5 pt-0.5">
+      {tickets.map((ticket) => {
+        const content = (
+          <>
+            <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", DOT[TICKET_TONE[ticket.status]])} />
+            <span className="tabular-nums">
+              {label} {ticket.number}
+            </span>
+            <span className="text-muted-foreground">· {TICKET_LABEL[ticket.status]}</span>
+          </>
+        );
+        return (
+          <li key={ticket.number}>
+            {ticket.url ? (
+              <a href={ticket.url} target="_blank" rel="noopener noreferrer" className={cn(BADGE_CLASS, "hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none")}>
+                {content}
+                <ExternalLink aria-hidden className="size-3 text-muted-foreground" />
+                <span className="sr-only">(abre em outra aba)</span>
+              </a>
+            ) : (
+              <span className={BADGE_CLASS}>{content}</span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Mini-gráfico das notas de 1 a 10 (barra mais alta = nota mais dada). Decorativo: os números estão ao lado. */
+export function ScoreSparkline({ distribution }: { distribution: number[] }) {
+  const top = Math.max(1, ...distribution);
+  return (
+    <span aria-hidden className="flex h-7 items-end gap-0.5">
+      {distribution.map((count, index) => (
+        <span key={index} className={cn("w-1.5 rounded-t-sm", count === 0 ? "bg-border" : "bg-muted-foreground/60")} style={{ height: count === 0 ? 2 : `${Math.max(12, (count / top) * 100)}%` }} />
+      ))}
+    </span>
+  );
+}
+
+/** O detalhe do totalizador: notas de 10 a 1, o resultado de cada pesquisa e os textos (sem nome). */
+export function TallyDetail({ tally }: { tally: SurveyTally }) {
+  const top = Math.max(1, ...tally.distribution);
+  return (
+    <div className="grid gap-6 md:grid-cols-[1fr_1fr_1.3fr]">
+      <section className="space-y-2">
+        <h3 className="text-sm font-semibold text-foreground">Notas ({tally.scores})</h3>
+        {tally.scores === 0 ? (
+          <p className="text-sm text-muted-foreground">Só textos, sem nota.</p>
+        ) : (
+          <ul className="space-y-1">
+            {[...tally.distribution].reverse().map((count, index) => {
+              const score = tally.distribution.length - index;
+              return (
+                <li key={score} className="grid grid-cols-[1.5rem_1fr_1.5rem] items-center gap-2 text-xs text-muted-foreground tabular-nums">
+                  <span>{score}</span>
+                  <span className="h-2 overflow-hidden rounded-full bg-muted">
+                    <span className="block h-full rounded-full bg-muted-foreground/70" style={{ width: `${(count / top) * 100}%` }} />
+                  </span>
+                  <span className="text-right">{count}</span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+      <section className="space-y-2">
+        <h3 className="text-sm font-semibold text-foreground">Por pesquisa</h3>
+        <ul className="divide-y overflow-hidden rounded-md border bg-card">
+          {tally.bySurvey.map((survey) => (
+            <li key={survey.token}>
+              <Link href={resultsHref(survey.token)} className="flex items-baseline justify-between gap-3 px-3 py-2 text-sm hover:bg-muted">
+                <span className="min-w-0 truncate text-foreground">{survey.title}</span>
+                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                  {survey.average === null ? "sem nota" : formatScore(survey.average)} · {plural(survey.scores, "nota", "notas")} · {plural(survey.texts, "texto", "textos")}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section className="space-y-2">
+        <h3 className="text-sm font-semibold text-foreground">Textos ({tally.texts})</h3>
+        {tally.comments.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Ninguém escreveu sobre esta entrega.</p>
+        ) : (
+          <ul className="max-h-80 space-y-2 overflow-y-auto border-l-2 pl-3 text-sm text-muted-foreground">
+            {tally.comments.map((comment, index) => (
+              <li key={index} className="break-words whitespace-pre-line">
+                {comment}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
   );
 }
 
 /** Selo neutro com bolinha, para a situação de uma pesquisa. */
 export function DotBadge({ tone, children }: { tone: "success" | "warning" | "muted"; children: React.ReactNode }) {
-  return (
-    <span className={BADGE_CLASS}>
-      <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", tone === "success" ? "bg-success" : tone === "warning" ? "bg-warning" : "bg-muted-foreground/50")} />
-      {children}
-    </span>
-  );
+  return <Badge tone={tone}>{children}</Badge>;
 }
 
 /** A nota de uma entrega: "4,2 · Boa" e quantas respostas. Sem nota, diz que falta avaliar. */

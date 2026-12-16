@@ -1,10 +1,11 @@
 "use server";
 
 import { isPluginActive, type OperationResult } from "@venore/plugin-sdk";
-import type { AnswerInput, MemberRole, SaveDeliveryInput } from "../contracts/types";
+import type { AnswerInput, MemberRole, PanelSettings, SaveDeliveryInput } from "../contracts/types";
 import { answerSurveyHandler } from "../features/answer-survey/handler";
 import { importDeliveriesHandler } from "../features/import-deliveries/handler";
 import { removeMemberHandler, saveMemberHandler } from "../features/manage-members/handler";
+import { saveSettingsHandler } from "../features/manage-settings/handler";
 import { createSurveyHandler, removeSurveyHandler, setSurveyOpenHandler, setSurveyPublishedHandler } from "../features/manage-surveys/handler";
 import { removeDeliveryHandler, saveDeliveryHandler } from "../features/save-delivery/handler";
 import { searchPeopleHandler } from "../features/search-people/handler";
@@ -62,6 +63,10 @@ export async function saveMemberAction(input: { email: string; role: MemberRole 
 
 export async function removeMemberAction(input: { email: string }) {
   return run(() => removeMemberHandler(input));
+}
+
+export async function saveSettingsAction(input: PanelSettings) {
+  return run(() => saveSettingsHandler(input));
 }
 
 export async function setEditModeAction(input: { on: boolean }) {

@@ -15,8 +15,12 @@ export const members = entregasSchema.table("members", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-// Uma entrega esperada do fornecedor. Situação: delivered | in_progress | not_delivered | unconfirmed | not_applicable.
-// O atraso NÃO é gravado: sai de due_date, delivered_on e do dia de hoje (shared/rules/delivery.ts).
+// Uma entrega esperada do fornecedor, com duas situações lado a lado:
+// - do fornecedor (o que ele diz): `status` = delivered | in_progress | not_started | not_reported | not_applicable, e
+//   `delivered_on`, o dia em que ele diz que entregou;
+// - da instituição (o que ela confirmou no uso): `check_status` = confirmed | with_issues | not_delivered | not_found |
+//   waiting | unvalidated, `checked_on`, `checked_by_name` (quem mudou a situação) e `check_note`.
+// O atraso NÃO é gravado: sai de due_date, da confirmação da instituição e do dia de hoje (shared/rules/delivery.ts).
 export const deliveries = entregasSchema.table(
   "deliveries",
   {
@@ -28,10 +32,14 @@ export const deliveries = entregasSchema.table(
     // Prevista em contrato? `contract_ref` diz onde (cláusula, item do anexo). Fora do contrato = entrega extra.
     inContract: boolean("in_contract").notNull().default(true),
     contractRef: text("contract_ref"),
-    status: text("status").notNull().default("unconfirmed"),
-    // Prazo e dia da entrega: dias do calendário, sem hora.
+    status: text("status").notNull().default("not_reported"),
+    // Prazo e datas: dias do calendário, sem hora.
     dueDate: date("due_date", { mode: "string" }),
     deliveredOn: date("delivered_on", { mode: "string" }),
+    checkStatus: text("check_status").notNull().default("unvalidated"),
+    checkedOn: date("checked_on", { mode: "string" }),
+    checkedByName: text("checked_by_name"),
+    checkNote: text("check_note"),
     notes: text("notes"),
     position: integer("position").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -39,6 +47,32 @@ export const deliveries = entregasSchema.table(
   },
   (table) => [index("deliveries_group_idx").on(table.groupName)],
 );
+
+// Protocolos (chamados) abertos no sistema do fornecedor sobre uma entrega. Uma entrega pode ter vários. Por enquanto
+// são digitados à mão; uma integração futura com o sistema do fornecedor grava aqui também (o número é a chave).
+// status: open | in_progress | waiting | resolved | cancelled.
+export const tickets = entregasSchema.table(
+  "tickets",
+  {
+    deliveryId: text("delivery_id")
+      .notNull()
+      .references(() => deliveries.id, { onDelete: "cascade" }),
+    number: text("number").notNull(),
+    status: text("status").notNull().default("open"),
+    position: integer("position").notNull().default(0),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.deliveryId, table.number] })],
+);
+
+// Ajustes do painel (chave e valor). Hoje: os nomes das colunas de situação ("vendor_label", "client_label"), o nome
+// de um protocolo ("ticket_label") e o endereço de um protocolo ("ticket_url", com {numero}). Assim o nome do
+// fornecedor e o endereço do sistema dele ficam só no banco.
+export const settings = entregasSchema.table("settings", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 // Uma pesquisa de qualidade: um link (token) com um conjunto de entregas para avaliar. `open` = aceita respostas;
 // `published_at` = quem tem o link vê o resultado.
