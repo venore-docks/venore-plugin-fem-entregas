@@ -6,7 +6,7 @@ export const entregasManifest: PluginManifest = {
   manifestVersion: "1.0.0",
   key: "entregas",
   name: "Entregas",
-  version: "0.6.0",
+  version: "0.7.0",
   description:
     "Acompanha as entregas de um fornecedor: o que está previsto em contrato, o que já foi entregue, o que está atrasado e a qualidade de cada entrega segundo a pesquisa interna. A pesquisa é um link que o gestor responde ou repassa para a equipe; o resultado pode ser publicado para quem respondeu.",
   compatibility: { coreVersion: ">=2.0.0 <3.0.0" },

@@ -24,6 +24,11 @@ export function isTicketOpen(status: TicketStatus): boolean {
   return status === "open" || status === "in_progress" || status === "waiting";
 }
 
+/** Os que pedem acompanhamento primeiro; dentro de cada parte, a ordem em que foram cadastrados. */
+export function sortTickets<T extends { status: TicketStatus }>(tickets: readonly T[]): T[] {
+  return [...tickets.filter((ticket) => isTicketOpen(ticket.status)), ...tickets.filter((ticket) => !isTicketOpen(ticket.status))];
+}
+
 export const TICKET_LIMIT = 30;
 
 const STATUS_ALIASES: Record<string, TicketStatus> = {

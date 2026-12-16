@@ -4,7 +4,7 @@ import { cn } from "@venore/plugin-sdk/ui";
 import type { CheckStatus, DeliveryStatus, Quality, SurveyTally, TicketStatus, TicketView } from "../../contracts/types";
 import { resultsHref } from "../../shared/links";
 import { CHECK_LABEL, STATUS_LABEL, qualityWord } from "../../shared/rules/delivery";
-import { TICKET_LABEL } from "../../shared/rules/ticket";
+import { TICKET_LABEL, isTicketOpen, sortTickets } from "../../shared/rules/ticket";
 import { formatScore, plural } from "../../shared/rules/text";
 
 // Peças de tela comuns (servidor). Seguem a regra de design do core: lista num cartão só com divisórias, selo neutro
@@ -44,23 +44,26 @@ export function CheckBadge({ check }: { check: CheckStatus }) {
   return <Badge tone={CHECK_TONE[check]}>{CHECK_LABEL[check]}</Badge>;
 }
 
-/** Os protocolos da entrega no sistema do fornecedor: número e situação, com link quando há endereço configurado. */
+/**
+ * Os protocolos da entrega no sistema do fornecedor, com link quando há endereço configurado. O que pede
+ * acompanhamento vem primeiro e mostra a situação por extenso; o encerrado fica só com o número e a bolinha (a
+ * situação vai para leitor de tela e para o `title`), para uma entrega com muitos protocolos não virar uma coluna.
+ */
 export function TicketList({ tickets, label }: { tickets: TicketView[]; label: string }) {
   if (tickets.length === 0) return null;
   return (
-    <ul aria-label={`${label}s`} className="flex flex-wrap gap-1.5 pt-0.5">
-      {tickets.map((ticket) => {
+    <ul aria-label={`${label}s`} className="flex flex-wrap gap-1.5">
+      {sortTickets(tickets).map((ticket) => {
+        const open = isTicketOpen(ticket.status);
         const content = (
           <>
             <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", DOT[TICKET_TONE[ticket.status]])} />
-            <span className="tabular-nums">
-              {label} {ticket.number}
-            </span>
-            <span className="text-muted-foreground">· {TICKET_LABEL[ticket.status]}</span>
+            <span className="tabular-nums">{ticket.number}</span>
+            {open ? <span className="text-muted-foreground">· {TICKET_LABEL[ticket.status]}</span> : <span className="sr-only">{TICKET_LABEL[ticket.status]}</span>}
           </>
         );
         return (
-          <li key={ticket.number}>
+          <li key={ticket.number} title={`${label} ${ticket.number} · ${TICKET_LABEL[ticket.status]}`}>
             {ticket.url ? (
               <a href={ticket.url} target="_blank" rel="noopener noreferrer" className={cn(BADGE_CLASS, "hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none")}>
                 {content}
