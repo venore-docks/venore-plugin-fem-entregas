@@ -114,6 +114,9 @@ export type PanelSummary = {
 
 export type PanelFilter = "all" | "divergent" | "to_validate" | "accepted" | "in_progress" | "overdue" | "unrated";
 
+/** Recorte do painel pelo contrato: tudo, só o previsto em contrato ou só o que ficou fora dele. */
+export type PanelScope = "all" | "contract" | "extra";
+
 export type PanelData = {
   labels: Labels;
   summary: PanelSummary;

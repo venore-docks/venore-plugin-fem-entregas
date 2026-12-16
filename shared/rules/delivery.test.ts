@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DeliveryView } from "../../contracts/types";
-import { cleanDelivery, isDivergent, isToValidate, matchesFilter, parseImport, qualityFrom, qualityWord, summarize, timingOf, timingText } from "./delivery";
+import { cleanDelivery, isDivergent, isToValidate, matchesFilter, matchesScope, parseImport, parseScope, scopeParam, qualityFrom, qualityWord, summarize, timingOf, timingText } from "./delivery";
 
 const TODAY = "2026-12-16";
 
@@ -193,5 +193,24 @@ describe("parseImport", () => {
     expect(parseImport("{}").success).toBe(false);
     expect(parseImport("[]").success).toBe(false);
     expect(parseImport("nada").success).toBe(false);
+  });
+});
+
+describe("escopo do contrato", () => {
+  it("lê e escreve o escopo do endereço", () => {
+    expect(parseScope("contrato")).toBe("contract");
+    expect(parseScope("fora")).toBe("extra");
+    expect(parseScope(undefined)).toBe("all");
+    expect(parseScope("qualquer")).toBe("all");
+    expect(scopeParam("contract")).toBe("contrato");
+    expect(scopeParam("extra")).toBe("fora");
+    expect(scopeParam("all")).toBeNull();
+  });
+
+  it("separa o previsto em contrato do que ficou fora", () => {
+    expect(matchesScope(view({ inContract: true }), "contract")).toBe(true);
+    expect(matchesScope(view({ inContract: true }), "extra")).toBe(false);
+    expect(matchesScope(view({ inContract: false }), "extra")).toBe(true);
+    expect(matchesScope(view({ inContract: false }), "all")).toBe(true);
   });
 });

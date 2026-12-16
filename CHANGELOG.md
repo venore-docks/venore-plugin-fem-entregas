@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.0
+
+- Painel mais leve: cada entrega ocupa duas ou três linhas (título; contrato, atraso e prazo; protocolos, começo da
+  observação e "Detalhes"). Observação inteira, validação da instituição, protocolos e o totalizador da pesquisa
+  abrem em "Detalhes", num lugar só (sai o "Ver pesquisa" separado).
+- Protocolos: os que pedem acompanhamento vêm primeiro, com a situação por extenso; os encerrados ficam só com o
+  número e a bolinha. A linha mostra "N protocolos · M em aberto".
+- Recorte pelo contrato ao lado das abas: Tudo, Em contrato, Fora do contrato (`?escopo=contrato|fora`), somando com
+  o filtro de situação. Os números do topo seguem o recorte.
+- Os números do topo (confirmadas, divergências, atrasadas) levam à lista filtrada.
+- Abas com indicador por sombra interna; contador de divergência em destaque só quando há alguma.
+- Subtítulo curto e cabeçalho da lista só com o nome de cada situação.
+
 ## 0.6.0
 
 - Pesquisa automática por entrega: quando a situação da instituição vira "Confirmada" ou "Com ressalvas", a entrega

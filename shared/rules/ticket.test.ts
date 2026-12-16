@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanSettings, cleanTickets, ticketUrl } from "./ticket";
+import { cleanSettings, cleanTickets, sortTickets, ticketUrl } from "./ticket";
 
 describe("cleanTickets", () => {
   it("aceita objetos ou só o número, ignora linha vazia e tira o #", () => {
@@ -41,5 +41,17 @@ describe("cleanSettings", () => {
     expect(cleanSettings({ ...labels, ticketUrl: "https://sistema.exemplo/p" }).success).toBe(false);
     expect(cleanSettings({ ...labels, ticketUrl: "javascript:alert({numero})" }).success).toBe(false);
     expect(cleanSettings({ ...labels, ticketUrl: "nao e endereco {numero}" }).success).toBe(false);
+  });
+});
+
+describe("sortTickets", () => {
+  it("põe primeiro o que pede acompanhamento, mantendo a ordem dentro de cada parte", () => {
+    const tickets = [
+      { number: "1", status: "resolved" as const },
+      { number: "2", status: "waiting" as const },
+      { number: "3", status: "cancelled" as const },
+      { number: "4", status: "in_progress" as const },
+    ];
+    expect(sortTickets(tickets).map((ticket) => ticket.number)).toEqual(["2", "4", "1", "3"]);
   });
 });

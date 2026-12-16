@@ -1,5 +1,5 @@
 import type { OperationResult } from "@venore/plugin-sdk";
-import type { CheckStatus, DeliveryStatus, DeliveryView, PanelFilter, PanelSummary, Quality, Ticket, Timing } from "../../contracts/types";
+import type { CheckStatus, DeliveryStatus, DeliveryView, PanelFilter, PanelScope, PanelSummary, Quality, Ticket, Timing } from "../../contracts/types";
 import { daysBetween, isIsoDay } from "../dates";
 import { failure, ok } from "../results";
 import { cleanLongText, cleanText, plural } from "./text";
@@ -161,6 +161,27 @@ export function matchesFilter(delivery: DeliveryView, filter: PanelFilter): bool
     default:
       return true;
   }
+}
+
+export const SCOPES: readonly PanelScope[] = ["all", "contract", "extra"];
+
+/** O recorte pelo contrato no endereço: `?escopo=contrato` ou `?escopo=fora`; o resto é tudo. */
+export function parseScope(value: string | undefined): PanelScope {
+  if (value === "contrato") return "contract";
+  if (value === "fora") return "extra";
+  return "all";
+}
+
+export function scopeParam(scope: PanelScope): string | null {
+  if (scope === "contract") return "contrato";
+  if (scope === "extra") return "fora";
+  return null;
+}
+
+export function matchesScope(delivery: { inContract: boolean }, scope: PanelScope): boolean {
+  if (scope === "contract") return delivery.inContract;
+  if (scope === "extra") return !delivery.inContract;
+  return true;
 }
 
 /** O que se grava de uma entrega (quem mudou a situação da instituição o service acrescenta). */
