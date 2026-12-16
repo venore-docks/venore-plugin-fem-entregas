@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, count, countDistinct, desc, eq, inArray, isNotNull, max } from "drizzle-orm";
 import { db } from "@venore/plugin-sdk";
 import { answers, deliveries, members, settings, surveyItems, surveys, tickets } from "../database/schema";
-import type { MemberRole, Ticket, Viewer } from "../contracts/types";
+import type { MemberRole, ResourceAnswer, Ticket, Viewer } from "../contracts/types";
 import type { DeliveryValues } from "./rules/delivery";
 import type { TallyRow } from "./rules/tally";
 
@@ -137,10 +137,28 @@ export async function deleteDelivery(id: string): Promise<void> {
   await db.delete(deliveries).where(eq(deliveries.id, id));
 }
 
+const TALLY_COLUMNS = {
+  deliveryId: answers.deliveryId,
+  surveyToken: surveys.token,
+  surveyTitle: surveys.title,
+  skipped: answers.skipped,
+  available: answers.available,
+  fits: answers.fits,
+  usage: answers.usage,
+  reasons: answers.reasons,
+  reasonOther: answers.reasonOther,
+  alternatives: answers.alternatives,
+  alternativeOther: answers.alternativeOther,
+  ticketOpened: answers.ticketOpened,
+  ticketNumbers: answers.ticketNumbers,
+  score: answers.score,
+  comment: answers.comment,
+};
+
 /** Todas as respostas, com a pesquisa de cada uma, para o totalizador do painel (pesquisas mais antigas primeiro). */
 export async function listTallyRows(): Promise<TallyRow[]> {
   return db
-    .select({ deliveryId: answers.deliveryId, surveyToken: surveys.token, surveyTitle: surveys.title, score: answers.score, comment: answers.comment })
+    .select(TALLY_COLUMNS)
     .from(answers)
     .innerJoin(surveys, eq(answers.surveyId, surveys.id))
     .orderBy(asc(surveys.createdAt), asc(answers.updatedAt));
@@ -162,6 +180,17 @@ export async function listSurveys(): Promise<(SurveyRow & { itemCount: number; r
   return rows.map((row) => ({ ...row, itemCount: itemCount.get(row.id) ?? 0, respondents: respondents.get(row.id) ?? 0 }));
 }
 
+/** Os recursos de cada pesquisa (nome, na ordem do painel) e se a pesquisa é de área (sem dona). */
+export async function listSurveyItems(): Promise<{ surveyId: string; deliveryId: string; title: string; area: boolean }[]> {
+  const rows = await db
+    .select({ surveyId: surveyItems.surveyId, deliveryId: deliveries.id, title: deliveries.title, owner: surveys.deliveryId })
+    .from(surveyItems)
+    .innerJoin(deliveries, eq(surveyItems.deliveryId, deliveries.id))
+    .innerJoin(surveys, eq(surveyItems.surveyId, surveys.id))
+    .orderBy(asc(deliveries.position), asc(deliveries.title));
+  return rows.map((row) => ({ surveyId: row.surveyId, deliveryId: row.deliveryId, title: row.title, area: row.owner === null }));
+}
+
 export async function findSurvey(id: string): Promise<SurveyRow | null> {
   const [row] = await db.select().from(surveys).where(eq(surveys.id, id)).limit(1);
   return row ?? null;
@@ -173,11 +202,29 @@ export async function findSurveyByToken(token: string): Promise<SurveyRow | null
 }
 
 /** `ownerId` = a entrega dona da pesquisa (pesquisa própria); sem ele, pesquisa de área. */
-export async function insertSurvey(input: { token: string; title: string; createdBy: Viewer; deliveryIds: readonly string[]; ownerId?: string }): Promise<SurveyRow> {
+export async function insertSurvey(input: {
+  token: string;
+  title: string;
+  createdBy: Viewer;
+  deliveryIds: readonly string[];
+  ownerId?: string;
+  audience?: string | null;
+  message?: string | null;
+  dueDate?: string | null;
+}): Promise<SurveyRow> {
   return db.transaction(async (tx) => {
     const [row] = await tx
       .insert(surveys)
-      .values({ token: input.token, title: input.title, createdByEmail: input.createdBy.email, createdByName: input.createdBy.name, deliveryId: input.ownerId ?? null })
+      .values({
+        token: input.token,
+        title: input.title,
+        createdByEmail: input.createdBy.email,
+        createdByName: input.createdBy.name,
+        deliveryId: input.ownerId ?? null,
+        audience: input.audience ?? null,
+        message: input.message ?? null,
+        dueDate: input.dueDate ?? null,
+      })
       .returning();
     await tx.insert(surveyItems).values(input.deliveryIds.map((deliveryId) => ({ surveyId: row.id, deliveryId })));
     return row;
@@ -223,9 +270,6 @@ export async function listSurveyDeliveries(surveyId: string): Promise<DeliveryRo
   return rows.map((row) => row.delivery);
 }
 
-export async function listAnswers(surveyId: string): Promise<AnswerRow[]> {
-  return db.select().from(answers).where(eq(answers.surveyId, surveyId)).orderBy(asc(answers.updatedAt));
-}
 
 export async function listAnswersBy(surveyId: string, email: string): Promise<AnswerRow[]> {
   return db
@@ -234,11 +278,36 @@ export async function listAnswersBy(surveyId: string, email: string): Promise<An
     .where(and(eq(answers.surveyId, surveyId), eq(answers.respondentEmail, email)));
 }
 
-/** Grava as respostas de uma pessoa: regrava as que têm nota ou texto e tira as que ficaram vazias. Tudo ou nada. */
+/** As respostas de uma pesquisa no formato do totalizador, com quem respondeu (só para contar pessoas). */
+export async function listSurveyTallyRows(surveyId: string): Promise<(TallyRow & { respondentEmail: string })[]> {
+  return db.select({ ...TALLY_COLUMNS, respondentEmail: answers.respondentEmail }).from(answers).innerJoin(surveys, eq(answers.surveyId, surveys.id)).where(eq(answers.surveyId, surveyId)).orderBy(asc(answers.updatedAt));
+}
+
+function answerColumns(answer: ResourceAnswer) {
+  return {
+    skipped: answer.skipped,
+    available: answer.available,
+    fits: answer.fits,
+    usage: answer.usage,
+    reasons: answer.reasons,
+    reasonOther: answer.reasonOther || null,
+    alternatives: answer.alternatives,
+    alternativeOther: answer.alternativeOther || null,
+    ticketOpened: answer.ticketOpened,
+    ticketNumbers: answer.ticketNumbers,
+    score: answer.score,
+    comment: answer.comment || null,
+  };
+}
+
+/**
+ * Grava as respostas de uma pessoa: regrava as respondidas e tira as que ficaram vazias. Os números de protocolo
+ * citados entram nos protocolos do recurso (em aberto) se ainda não estão lá. Tudo ou nada.
+ */
 export async function saveAnswers(input: {
   surveyId: string;
   respondent: Viewer;
-  saved: readonly { deliveryId: string; score: number | null; comment: string | null }[];
+  saved: readonly { deliveryId: string; answer: ResourceAnswer }[];
   cleared: readonly string[];
 }): Promise<void> {
   const now = new Date();
@@ -248,14 +317,23 @@ export async function saveAnswers(input: {
         .delete(answers)
         .where(and(eq(answers.surveyId, input.surveyId), eq(answers.respondentEmail, input.respondent.email), inArray(answers.deliveryId, [...input.cleared])));
     }
-    for (const answer of input.saved) {
+    for (const { deliveryId, answer } of input.saved) {
+      const columns = answerColumns(answer);
       await tx
         .insert(answers)
-        .values({ surveyId: input.surveyId, deliveryId: answer.deliveryId, respondentEmail: input.respondent.email, respondentName: input.respondent.name, score: answer.score, comment: answer.comment, updatedAt: now })
+        .values({ surveyId: input.surveyId, deliveryId, respondentEmail: input.respondent.email, respondentName: input.respondent.name, ...columns, updatedAt: now })
         .onConflictDoUpdate({
           target: [answers.surveyId, answers.deliveryId, answers.respondentEmail],
-          set: { score: answer.score, comment: answer.comment, respondentName: input.respondent.name, updatedAt: now },
+          set: { ...columns, respondentName: input.respondent.name, updatedAt: now },
         });
+      if (answer.ticketNumbers.length > 0) {
+        const [last] = await tx.select({ position: max(tickets.position) }).from(tickets).where(eq(tickets.deliveryId, deliveryId));
+        const start = (last?.position ?? -1) + 1;
+        await tx
+          .insert(tickets)
+          .values(answer.ticketNumbers.map((number, index) => ({ deliveryId, number, status: "open", position: start + index, updatedAt: now })))
+          .onConflictDoNothing({ target: [tickets.deliveryId, tickets.number] });
+      }
     }
   });
 }

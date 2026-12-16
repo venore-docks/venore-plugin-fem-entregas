@@ -14,11 +14,11 @@ export async function listSurveysHandler(): Promise<OperationResult<SurveysData>
   return listSurveysData();
 }
 
-export async function createSurveyHandler(input: { title?: unknown; deliveryIds?: unknown }): Promise<OperationResult<{ token: string }>> {
+export async function createSurveyHandler(input: { title?: unknown; audience?: unknown; message?: unknown; dueDate?: unknown; deliveryIds?: unknown }): Promise<OperationResult<{ token: string }>> {
   const access = await requireCapability("manage");
   if (!access.success) return access;
-  if (!Array.isArray(input.deliveryIds) || !input.deliveryIds.every(isId)) return failure("VALIDATION", "Escolha as entregas da pesquisa.");
-  return createSurvey(access.data.viewer, { title: input.title, deliveryIds: input.deliveryIds });
+  if (!Array.isArray(input.deliveryIds) || !input.deliveryIds.every(isId)) return failure("VALIDATION", "Escolha os recursos da pesquisa.");
+  return createSurvey(access.data.viewer, { title: input.title, audience: input.audience, message: input.message, dueDate: input.dueDate, deliveryIds: input.deliveryIds });
 }
 
 export async function setSurveyOpenHandler(input: { id?: unknown; open?: unknown }): Promise<OperationResult<{ open: boolean }>> {

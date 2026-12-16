@@ -2,10 +2,29 @@
 
 ## 0.8.0
 
-- Pesquisa por área com qualquer entrega, entregue ou não: a "Nova pesquisa" lista todas (só "Não se aplica" fica de
-  fora) e mostra ao lado de cada uma a situação na validação da instituição. Antes só entravam as confirmadas.
-- A "Qualidade" do topo passa a contar a nota de toda entrega avaliada, confirmada ou não ("N de M avaliadas" sobre o
-  total previsto).
+Pesquisa de recursos: avalia se o que foi entregue funciona no uso, e não só a nota.
+
+- Cada entrega ganha **"Para que serve"** (descrição curta, coluna `description`), no Editar, na importação
+  (`descricao`) e em "Detalhes". Nas telas, a entrega passa a se chamar **recurso**.
+- Perguntas novas, que aparecem conforme as respostas: não conheço o recurso; está disponível (sim, não, não sei);
+  atende à finalidade; usa hoje; por que não usa (motivos do recurso ou da implantação, mais "outro"); nota de 1 a 10
+  de quem usa; como faz sem o recurso; se já há protocolo no sistema do fornecedor (só quando a pessoa aponta problema
+  no recurso), com os números; e comentário. Os números citados entram nos protocolos do recurso, em aberto.
+- Formulário passo a passo: abertura com recado, número de recursos, tempo e prazo; um recurso por tela com "Para que
+  serve"; barra de progresso e lista lateral; cada recurso é gravado ao avançar ("Salvo"); revisão com "Alterar" e
+  agradecimento. Funciona no celular.
+- Nova pesquisa: nome, quem responde, recado, prazo para responder; busca e filtros (fornecedor diz entregue, sem
+  validação da instituição, ainda sem pesquisa); cada recurso com a descrição, as duas situações e em quantas
+  pesquisas já está. Entra qualquer recurso, entregue ou não (só "Não se aplica" fica de fora). "Criar e copiar o link".
+- Lista de pesquisas em cartões (recursos, quantas pessoas responderam, prazo, situação); as automáticas de cada
+  recurso ficam recolhidas. Depois do prazo, a pesquisa deixa de aceitar respostas.
+- Resultado por recurso: números do topo (responderam, disponível segundo quem usa, divergência com o fornecedor, nota
+  média), avisos (divergência, atende em parte, pouco conhecido), barras com quantas pessoas responderam cada
+  pergunta, motivos marcados como do recurso ou da implantação, alternativas, nota, a linha do protocolo e os
+  comentários sem nome. O painel mostra as mesmas barras em "Detalhes".
+- Respostas antigas continuam valendo: a nota conta como nota de quem usa e o texto como comentário.
+- A "Qualidade" do topo conta a nota de todo recurso avaliado, confirmado ou não ("N de M avaliados").
+- Migration `0006_resource_survey` (só acrescenta colunas; volta em `migrations/down/`).
 
 ## 0.7.1
 

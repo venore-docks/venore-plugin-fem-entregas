@@ -187,6 +187,7 @@ export function matchesScope(delivery: { inContract: boolean }, scope: PanelScop
 export type DeliveryValues = {
   groupName: string;
   title: string;
+  description: string | null;
   inContract: boolean;
   contractRef: string | null;
   status: DeliveryStatus;
@@ -221,6 +222,7 @@ export function cleanDelivery(input: Record<string, unknown>): OperationResult<D
   return ok({
     groupName,
     title,
+    description: cleanLongText(input.description, 1000) || null,
     inContract,
     contractRef: inContract ? cleanText(input.contractRef, 200) || null : null,
     status: input.status,
@@ -305,6 +307,7 @@ export function parseImport(text: string): OperationResult<ImportedDelivery[]> {
     if (rawCheck !== undefined && !check) return failure("VALIDATION", `Item ${index + 1}: situação da instituição desconhecida.`);
     const cleaned = cleanDelivery({
       title: pick(row, "title", "nome"),
+      description: pick(row, "description", "descricao", "descrição"),
       groupName: pick(row, "groupName", "grupo"),
       status: status ?? "not_reported",
       check: check ?? "unvalidated",

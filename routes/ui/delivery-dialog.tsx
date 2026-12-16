@@ -54,6 +54,7 @@ export function DeliveryDialog({ delivery, groupNames, labels }: { delivery?: De
         saveDeliveryAction({
           id: delivery?.id,
           title: text("title"),
+          description: text("description"),
           groupName: text("groupName"),
           inContract,
           contractRef: text("contractRef"),
@@ -66,7 +67,7 @@ export function DeliveryDialog({ delivery, groupNames, labels }: { delivery?: De
           notes: text("notes"),
           tickets: tickets.map((ticket) => ({ number: ticket.number, status: ticket.status })),
         }),
-      { message: delivery ? "Entrega atualizada." : "Entrega cadastrada.", onDone: () => setOpen(false) },
+      { message: delivery ? "Recurso atualizado." : "Recurso cadastrado.", onDone: () => setOpen(false) },
     );
   }
 
@@ -76,7 +77,7 @@ export function DeliveryDialog({ delivery, groupNames, labels }: { delivery?: De
       setConfirmRemove(true);
       return;
     }
-    run(() => removeDeliveryAction({ id: delivery.id }), { message: "Entrega apagada.", onDone: () => setOpen(false) });
+    run(() => removeDeliveryAction({ id: delivery.id }), { message: "Recurso apagado.", onDone: () => setOpen(false) });
   }
 
   return (
@@ -89,20 +90,30 @@ export function DeliveryDialog({ delivery, groupNames, labels }: { delivery?: De
         ) : (
           <Button>
             <Plus className="size-4" aria-hidden />
-            Nova entrega
+            Novo recurso
           </Button>
         )}
       </DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <form action={save} className="space-y-4">
           <DialogHeader>
-            <DialogTitle>{delivery ? "Editar entrega" : "Nova entrega"}</DialogTitle>
-            <DialogDescription>O atraso é calculado sozinho: conta até a {labels.client} confirmar a entrega.</DialogDescription>
+            <DialogTitle>{delivery ? "Editar recurso" : "Novo recurso"}</DialogTitle>
+            <DialogDescription>O atraso é calculado sozinho: conta até a {labels.client} confirmar que o recurso foi entregue.</DialogDescription>
           </DialogHeader>
 
           <label className={LABEL}>
             <span className={LABEL_TEXT}>Nome</span>
             <Input name="title" required maxLength={200} defaultValue={delivery?.title} />
+          </label>
+          <label className={LABEL}>
+            <span className={LABEL_TEXT}>Para que serve</span>
+            <Textarea
+              name="description"
+              rows={3}
+              maxLength={1000}
+              defaultValue={delivery?.description ?? ""}
+              placeholder="O que o recurso faz e para quem, em uma ou duas frases. Aparece no painel e no alto do recurso na pesquisa."
+            />
           </label>
           <label className={LABEL}>
             <span className={LABEL_TEXT}>Grupo</span>
@@ -183,7 +194,7 @@ export function DeliveryDialog({ delivery, groupNames, labels }: { delivery?: De
 
           <fieldset className={FIELDSET}>
             <legend className={LEGEND}>{labels.ticket}s no sistema do fornecedor</legend>
-            {tickets.length === 0 && <p className="text-sm text-muted-foreground">Nenhum. Uma entrega pode ter vários.</p>}
+            {tickets.length === 0 && <p className="text-sm text-muted-foreground">Nenhum. Um recurso pode ter vários.</p>}
             {tickets.map((ticket, index) => (
               <div key={ticket.key} className="flex items-center gap-2">
                 <Input

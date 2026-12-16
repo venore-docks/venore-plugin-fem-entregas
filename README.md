@@ -1,8 +1,8 @@
 # Entregas (plugin do Venore Docks)
 
 Acompanha o que um fornecedor se comprometeu a entregar: o que está **previsto em contrato**, o que **o fornecedor
-diz** que entregou, o que **a instituição confirmou** no uso, o que está **atrasado** e qual a **qualidade** de cada
-entrega, medida por uma pesquisa interna.
+diz** que entregou, o que **a instituição confirmou** no uso, o que está **atrasado** e se cada **recurso** entregue
+funciona no uso, medido por pesquisas internas.
 
 ## Telas
 
@@ -10,13 +10,14 @@ entrega, medida por uma pesquisa interna.
 |---|---|---|
 | `/admin/entregas` | Quem acessa o painel, e com que papel; nomes das colunas e endereço dos protocolos | permissão `entregas.configurar` (ou superadmin) |
 | `/entregas` | Painel: resumo, filtros e as entregas por grupo, com prazo, atraso e nota | quem está na lista de acesso (ou superadmin) |
-| `/entregas/pesquisas` | Lista das pesquisas de qualidade | idem |
+| `/entregas/pesquisas` | Lista das pesquisas de recursos e "Nova pesquisa" | idem |
 | `/entregas/pesquisa/<código>` | O link que vai para quem responde | qualquer pessoa logada no portal |
-| `/entregas/pesquisa/<código>/resultado` | Notas e comentários da pesquisa | quem está na lista; depois de publicado, quem tem o link |
+| `/entregas/pesquisa/<código>/resultado` | O resultado por recurso | quem está na lista; depois de publicado, quem tem o link |
 
 ## Como funciona
 
-- **Entrega**: nome, grupo, se está prevista em contrato (e onde), prazo, observação e duas situações:
+- **Recurso** (no código, `delivery`): nome, "para que serve", grupo, se está previsto em contrato (e onde), prazo,
+  observação e duas situações:
   - **do fornecedor** (o que ele diz): entregue, em andamento, não iniciado, não informado, não se aplica, e o dia em
     que diz ter entregue;
   - **da instituição** (o que ela confirmou no uso): confirmada, com ressalvas, não entregue, não encontrada,
@@ -30,14 +31,27 @@ entrega, medida por uma pesquisa interna.
 - **Pesquisa por entrega (automática)**: quando a instituição confirma a entrega (com ou sem ressalvas), ela ganha a
   sua pesquisa, com o link na linha do painel. Desfeita a confirmação, a pesquisa encerra; voltando, reabre. Não se
   apaga (some só com a entrega).
-- **Pesquisa por área**: quem gerencia escolhe várias entregas de uma área (entregues ou não; só "Não se aplica" fica de fora) e recebe um link. O gestor da
-  área responde sozinho ou repassa o link para a equipe. Só responde quem está logado no portal (o link leva à tela de entrada). Cada pessoa responde uma vez e pode
-  voltar para ajustar enquanto a pesquisa estiver aberta. Por entrega: nota de 1 a 10 e texto livre sem limite de
-  tamanho, os dois opcionais.
-- **Resultado**: média e número de respostas por entrega, e os comentários sem o nome de quem escreveu. Quem tem
-  acesso ao painel vê sempre; ao **publicar**, quem tem o link da pesquisa também vê. No painel, cada entrega tem um
-  **totalizador** de todas as pesquisas: média, notas, textos e a distribuição de 1 a 10; ao abrir, o resultado de
-  cada pesquisa e os textos.
+- **Pesquisa de recursos**: quem gerencia monta uma pesquisa para cada grupo de pessoas (nome, quem responde, recado,
+  prazo) com os recursos que elas devem avaliar, entregues ou não (só "Não se aplica" fica de fora). O mesmo recurso
+  pode estar em várias pesquisas. Só responde quem está logado no portal; cada pessoa responde uma vez e pode ajustar
+  enquanto a pesquisa estiver aberta e no prazo.
+- **Perguntas** (um recurso por tela; as seguintes aparecem conforme as respostas, regra em `shared/rules/survey.ts`):
+  0. "Não conheço este recurso" pula o recurso.
+  1. Está disponível para uso? Sim, não, não sei.
+  2. Atende à finalidade descrita? Sim, em parte, não (se disponível).
+  3. Usa hoje? Sim; ainda não, mas pretende; não usa e não pretende (se disponível).
+     3.1. Por que não usa? Motivos do recurso (não funciona, incompleto, lento, não atende) ou da implantação (não
+     sabia, falta treinamento, não é do meu trabalho, prefiro outro jeito), mais "outro".
+  4. Nota de 1 a 10 da experiência (se usa).
+  5. Como faz sem o recurso? (se não está disponível ou não usa)
+  6. Já há protocolo no sistema do fornecedor? Só quando a pessoa aponta problema no recurso (não disponível, atende
+     em parte ou não, ou motivo do recurso). Os números citados entram nos protocolos do recurso, em aberto.
+  7. Comentário, sugestão ou problema (opcional).
+- **Resultado**: por recurso, as barras de disponível / atende / uso (com quantos responderam cada pergunta), avisos
+  (divergência com o fornecedor, atende em parte, pouco conhecido), motivos, alternativas, nota, a linha do protocolo
+  e os comentários sem o nome de quem escreveu. Quem tem acesso ao painel vê sempre; ao **publicar**, quem tem o link
+  também vê. No painel, "Detalhes" de cada recurso soma todas as pesquisas. Respostas antigas (só nota e texto)
+  continuam valendo.
 
 ## Acesso
 
@@ -65,6 +79,7 @@ coluna) e o endereço do sistema dele ficam só no banco do portal (schema `entr
   {
     "grupo": "Financeiro",
     "nome": "Emissão de boletos",
+    "descricao": "Gera e envia o boleto da mensalidade para cada responsável.",
     "contrato": true,
     "referencia": "Cláusula 1.3",
     "situacao": "entregue",

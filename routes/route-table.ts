@@ -1,6 +1,7 @@
 import { asPluginPage, type PluginRouteTable } from "@venore/plugin-sdk";
 import EntregasAdminPage from "./admin/page";
-import { HomePage, SurveyPage, SurveyResultsPage, SurveysPage } from "./public/pages";
+import { HomePage } from "./public/pages";
+import { SurveyPage, SurveyResultsPage, SurveysPage } from "./public/survey-pages";
 
 // Tudo dentro da casca do portal, com login. `/admin/entregas` escolhe quem acessa (permissão entregas.configurar).
 // `/entregas` e `/entregas/pesquisas` abrem só para quem está nessa lista (ou superadmin).

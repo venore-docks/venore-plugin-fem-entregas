@@ -16,6 +16,7 @@ export function toView(row: DeliveryRow, today: string, tally: SurveyTally | nul
     id: row.id,
     groupName: row.groupName,
     title: row.title,
+    description: row.description,
     inContract: row.inContract,
     contractRef: row.contractRef,
     status,

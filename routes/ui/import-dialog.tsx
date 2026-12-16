@@ -9,6 +9,7 @@ const EXAMPLE = `[
   {
     "grupo": "Financeiro",
     "nome": "Emissão de boletos",
+    "descricao": "Gera e envia o boleto da mensalidade para cada responsável.",
     "contrato": true,
     "referencia": "Cláusula 1.3",
     "situacao": "entregue",

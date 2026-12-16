@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { type AnyPgColumn, boolean, date, index, integer, pgSchema, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 export const entregasSchema = pgSchema("entregas");
@@ -29,6 +30,8 @@ export const deliveries = entregasSchema.table(
       .$defaultFn(() => crypto.randomUUID()),
     groupName: text("group_name").notNull(),
     title: text("title").notNull(),
+    // Para que serve o recurso (o que foi contratado). Aparece em "Detalhes" e no alto de cada recurso na pesquisa.
+    description: text("description"),
     // Prevista em contrato? `contract_ref` diz onde (cláusula, item do anexo). Fora do contrato = entrega extra.
     inContract: boolean("in_contract").notNull().default(true),
     contractRef: text("contract_ref"),
@@ -90,6 +93,10 @@ export const surveys = entregasSchema.table(
     createdByEmail: text("created_by_email").notNull(),
     createdByName: text("created_by_name").notNull(),
     deliveryId: text("delivery_id").references((): AnyPgColumn => deliveries.id, { onDelete: "cascade" }),
+    // Para quem é a pesquisa e o recado que aparece na abertura. `due_date` = último dia para responder.
+    audience: text("audience"),
+    message: text("message"),
+    dueDate: date("due_date", { mode: "string" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [uniqueIndex("surveys_token_key").on(table.token), uniqueIndex("surveys_delivery_key").on(table.deliveryId)],
@@ -108,8 +115,11 @@ export const surveyItems = entregasSchema.table(
   (table) => [primaryKey({ columns: [table.surveyId, table.deliveryId] })],
 );
 
-// Uma resposta: a nota (1 a 10) e/ou o texto livre de uma pessoa para uma entrega, numa pesquisa. A nota é opcional
-// (dá para só escrever); o texto não tem limite. Responder de novo substitui.
+// Uma resposta de uma pessoa sobre um recurso, numa pesquisa. Responder de novo substitui. As perguntas seguem um fluxo
+// (shared/rules/survey.ts): `skipped` = "não conheço este recurso" (o resto fica vazio); `available` yes|no|unsure;
+// `fits` yes|partial|no e `usage` yes|planned|no só quando disponível; `reasons` (por que não usa) e `alternatives`
+// (como faz sem) são códigos; `ticket_opened` yes|no|unsure só quando a pessoa apontou problema no recurso. A nota
+// (1 a 10) é de quem usa. Respostas antigas (antes das perguntas) têm só nota e texto, com `available` vazio.
 export const answers = entregasSchema.table(
   "answers",
   {
@@ -121,6 +131,16 @@ export const answers = entregasSchema.table(
       .references(() => deliveries.id, { onDelete: "cascade" }),
     respondentEmail: text("respondent_email").notNull(),
     respondentName: text("respondent_name").notNull(),
+    skipped: boolean("skipped").notNull().default(false),
+    available: text("available"),
+    fits: text("fits"),
+    usage: text("usage"),
+    reasons: text("reasons").array().notNull().default(sql`'{}'::text[]`),
+    reasonOther: text("reason_other"),
+    alternatives: text("alternatives").array().notNull().default(sql`'{}'::text[]`),
+    alternativeOther: text("alternative_other"),
+    ticketOpened: text("ticket_opened"),
+    ticketNumbers: text("ticket_numbers").array().notNull().default(sql`'{}'::text[]`),
     score: integer("score"),
     comment: text("comment"),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

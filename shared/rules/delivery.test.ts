@@ -145,7 +145,7 @@ describe("cleanDelivery", () => {
     const result = cleanDelivery({ title: "  Boletos  ", groupName: "", status: "in_progress", deliveredOn: "2026-03-01", inContract: false, contractRef: "cl. 1.3", checkedOn: "2026-03-02", checkNote: "x" });
     expect(result).toEqual({
       success: true,
-      data: { title: "Boletos", groupName: "Outros", inContract: false, contractRef: null, status: "in_progress", deliveredOn: null, checkStatus: "unvalidated", checkedOn: null, checkNote: null, dueDate: null, notes: null },
+      data: { title: "Boletos", groupName: "Outros", description: null, inContract: false, contractRef: null, status: "in_progress", deliveredOn: null, checkStatus: "unvalidated", checkedOn: null, checkNote: null, dueDate: null, notes: null },
     });
   });
 
@@ -159,7 +159,7 @@ describe("parseImport", () => {
   it("aceita os nomes em português, os rótulos de situação e os protocolos", () => {
     const result = parseImport(
       JSON.stringify([
-        { grupo: "Financeiro", nome: "Boletos", situacao: "Entregue", modulo: "Financeiro", prazo: "2026-04-22", entregueEm: "2026-03-10", obs: "ok", validacao: "Com ressalvas", protocolos: ["101", { numero: "102", situacao: "resolvido" }] },
+        { grupo: "Financeiro", nome: "Boletos", descricao: "  Gera o boleto  ", situacao: "Entregue", modulo: "Financeiro", prazo: "2026-04-22", entregueEm: "2026-03-10", obs: "ok", validacao: "Com ressalvas", protocolos: ["101", { numero: "102", situacao: "resolvido" }] },
         { nome: "PIX", status: "andamento", contrato: false },
       ]),
     );
@@ -167,6 +167,7 @@ describe("parseImport", () => {
       {
         groupName: "Financeiro",
         title: "Boletos",
+        description: "Gera o boleto",
         inContract: true,
         contractRef: "Financeiro",
         status: "delivered",
@@ -181,7 +182,7 @@ describe("parseImport", () => {
           { number: "102", status: "resolved" },
         ],
       },
-      { groupName: "Outros", title: "PIX", inContract: false, contractRef: null, status: "in_progress", deliveredOn: null, checkStatus: "unvalidated", checkedOn: null, checkNote: null, dueDate: null, notes: null, tickets: [] },
+      { groupName: "Outros", title: "PIX", description: null, inContract: false, contractRef: null, status: "in_progress", deliveredOn: null, checkStatus: "unvalidated", checkedOn: null, checkNote: null, dueDate: null, notes: null, tickets: [] },
     ]);
   });
 

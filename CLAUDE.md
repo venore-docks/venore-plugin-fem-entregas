@@ -23,6 +23,10 @@ Plugin do Venore Docks (`@venore/plugin-fem-entregas`, chave `entregas`). Valem 
   abertura quando a confirmação MUDA (quem encerrou à mão não vê reabrir). Não se apaga; some com a entrega.
 - Responder exige login (`getAccess` no handler e `enter` na página); nunca abrir pesquisa para anônimo.
 - Comentários da pesquisa saem no resultado sem o nome de quem escreveu.
+- Nas telas a entrega se chama **recurso**; no código continua `delivery`. O fluxo das perguntas da pesquisa
+  (`visibleQuestions`, `cleanAnswer`) é puro e roda no navegador e no servidor: quem decide o que é gravado é o
+  servidor, que descarta resposta de pergunta que o fluxo não mostra. Nome do fornecedor e do protocolo nas perguntas
+  vêm de `labels`, nunca escritos no código.
 - Migrations só com `scripts\db-generate.ps1`; nunca editar `migrations/meta/_journal.json`.
 - Identificadores em inglês; comentários e textos de tela em português.
 - Verificar antes de publicar: `powershell -NoProfile -File scripts\verify.ps1`.

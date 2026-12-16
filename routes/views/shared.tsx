@@ -34,14 +34,24 @@ function Badge({ tone, children }: { tone: Tone; children: React.ReactNode }) {
   );
 }
 
-/** Situação do fornecedor (o que ele diz). */
-export function StatusBadge({ status }: { status: DeliveryStatus }) {
-  return <Badge tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</Badge>;
+/** Situação do fornecedor (o que ele diz). `prefix` = de quem é a situação, quando a coluna não diz. */
+export function StatusBadge({ status, prefix }: { status: DeliveryStatus; prefix?: string }) {
+  return (
+    <Badge tone={STATUS_TONE[status]}>
+      {prefix && `${prefix}: `}
+      {STATUS_LABEL[status]}
+    </Badge>
+  );
 }
 
 /** Situação da instituição (o que ela confirmou). */
-export function CheckBadge({ check }: { check: CheckStatus }) {
-  return <Badge tone={CHECK_TONE[check]}>{CHECK_LABEL[check]}</Badge>;
+export function CheckBadge({ check, prefix }: { check: CheckStatus; prefix?: string }) {
+  return (
+    <Badge tone={CHECK_TONE[check]}>
+      {prefix && `${prefix}: `}
+      {CHECK_LABEL[check]}
+    </Badge>
+  );
 }
 
 /**
@@ -136,7 +146,7 @@ export function TallyDetail({ tally }: { tally: SurveyTally }) {
       <section className="space-y-2">
         <h3 className="text-sm font-semibold text-foreground">Textos ({tally.texts})</h3>
         {tally.comments.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Ninguém escreveu sobre esta entrega.</p>
+          <p className="text-sm text-muted-foreground">Ninguém escreveu sobre este recurso.</p>
         ) : (
           <ul className="max-h-80 space-y-2 overflow-y-auto border-l-2 pl-3 text-sm text-muted-foreground">
             {tally.comments.map((comment, index) => (
@@ -156,7 +166,7 @@ export function DotBadge({ tone, children }: { tone: "success" | "warning" | "mu
   return <Badge tone={tone}>{children}</Badge>;
 }
 
-/** A nota de uma entrega: "4,2 · Boa" e quantas respostas. Sem nota, diz que falta avaliar. */
+/** A nota de um recurso: "4,2 · Boa" e quantas respostas. Sem nota, diz que falta avaliar. */
 export function QualityText({ quality }: { quality: Quality }) {
   if (!quality) return <span className="text-xs text-muted-foreground">Sem avaliação</span>;
   return (

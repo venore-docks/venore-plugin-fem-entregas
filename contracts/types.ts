@@ -62,12 +62,16 @@ export type SurveyTally = {
   bySurvey: { token: string; title: string; average: number | null; scores: number; texts: number }[];
   /** Os textos, sem o nome de quem escreveu. */
   comments: string[];
+  /** O que as pessoas disseram sobre o recurso (disponível, atende, usa…), somando todas as pesquisas. */
+  evidence: ResourceEvidence;
 };
 
 export type DeliveryView = {
   id: string;
   groupName: string;
   title: string;
+  /** Para que serve o recurso (o que foi contratado). */
+  description: string | null;
   inContract: boolean;
   contractRef: string | null;
   /** Situação do fornecedor e o dia em que ele diz que entregou. */
@@ -128,6 +132,7 @@ export type SaveDeliveryInput = {
   id?: string;
   groupName: string;
   title: string;
+  description?: string | null;
   inContract: boolean;
   contractRef?: string | null;
   status: DeliveryStatus;
@@ -152,38 +157,134 @@ export type SurveySummary = {
   createdAt: string;
   /** Pesquisa própria de uma entrega (criada sozinha); false = pesquisa de área, criada à mão. */
   own: boolean;
+  audience: string | null;
+  dueDate: string | null;
+  /** Os nomes dos recursos da pesquisa, na ordem do painel. */
+  itemTitles: string[];
 };
+
+/** Um recurso que pode entrar numa pesquisa nova, com o que ajuda a escolher. */
+export type SurveyCandidate = {
+  id: string;
+  title: string;
+  description: string | null;
+  status: DeliveryStatus;
+  check: CheckStatus;
+  /** Em quantas pesquisas por área ele já está. */
+  surveyCount: number;
+};
+
+export type NewSurveyInput = { title: string; audience?: string; message?: string; dueDate?: string | null; deliveryIds: string[] };
 
 export type SurveysData = {
   surveys: SurveySummary[];
-  /** Entregas que podem entrar numa pesquisa nova (todas, menos "Não se aplica"), por grupo, com a situação da instituição. */
-  candidates: { name: string; deliveries: { id: string; title: string; check: CheckStatus }[] }[];
+  labels: Labels;
+  /** Recursos que podem entrar numa pesquisa nova (todos, menos "Não se aplica"), por grupo. */
+  candidates: { name: string; deliveries: SurveyCandidate[] }[];
 };
 
-export type SurveyFormItem = { deliveryId: string; title: string; groupName: string; score: number | null; comment: string };
+// ---- respostas da pesquisa de recursos (o fluxo das perguntas está em shared/rules/survey.ts)
+
+export type Availability = "yes" | "no" | "unsure";
+export type Fit = "yes" | "partial" | "no";
+export type Usage = "yes" | "planned" | "no";
+export type TicketAnswer = "yes" | "no" | "unsure";
+/** Por que não usa: os quatro primeiros são do recurso (cobrança do fornecedor), os outros da implantação. */
+export type ReasonCode = "broken" | "incomplete" | "slow" | "unfit" | "unaware" | "no_training" | "not_my_job" | "prefer_other";
+/** Como a pessoa faz sem o recurso. */
+export type AlternativeCode = "sheet" | "other_system" | "ask_someone" | "dont_do";
+
+/** A resposta de uma pessoa sobre um recurso. Só vale o que o fluxo mostrou; o resto fica vazio. */
+export type ResourceAnswer = {
+  /** "Não conheço este recurso": nenhuma outra resposta. */
+  skipped: boolean;
+  available: Availability | null;
+  fits: Fit | null;
+  usage: Usage | null;
+  reasons: ReasonCode[];
+  reasonOther: string;
+  alternatives: AlternativeCode[];
+  alternativeOther: string;
+  /** Já há protocolo no sistema do fornecedor sobre o problema apontado. */
+  ticketOpened: TicketAnswer | null;
+  ticketNumbers: string[];
+  score: number | null;
+  comment: string;
+};
+
+export type AnswerInput = { deliveryId: string } & Partial<ResourceAnswer>;
+
+export type CountOf<K extends string> = Record<K, number>;
+
+/** Tudo o que as respostas dizem sobre um recurso. */
+export type ResourceEvidence = {
+  /** Pessoas que responderam sobre o recurso, contando quem não conhece. */
+  responses: number;
+  unknown: number;
+  available: CountOf<Availability>;
+  fits: CountOf<Fit>;
+  usage: CountOf<Usage>;
+  /** Do mais citado para o menos. */
+  reasons: { code: ReasonCode; count: number }[];
+  reasonOthers: string[];
+  alternatives: { code: AlternativeCode; count: number }[];
+  alternativeOthers: string[];
+  ticket: CountOf<TicketAnswer> & { numbers: string[] };
+  /** Nota de quem usa (e das respostas antigas, de antes das perguntas). */
+  average: number | null;
+  scores: number;
+  distribution: number[];
+  /** Os textos, sem o nome de quem escreveu. */
+  comments: string[];
+};
+
+/** Um aviso sobre o recurso no resultado. */
+export type ResultAlert =
+  | { kind: "divergent"; no: number; answered: number }
+  | { kind: "partial"; notFully: number; answered: number }
+  | { kind: "unknown"; unknown: number; responses: number };
+
+export type SurveyFormItem = { deliveryId: string; title: string; groupName: string; description: string | null; answer: ResourceAnswer | null };
 
 export type SurveyForm = {
   token: string;
   title: string;
+  audience: string | null;
+  message: string | null;
+  dueDate: string | null;
+  /** Aceita respostas: aberta e dentro do prazo. */
   open: boolean;
+  /** Por que não aceita (encerrada ou fora do prazo). */
+  closedReason: string | null;
   published: boolean;
-  /** A pessoa já respondeu ao menos um item. */
+  labels: Labels;
+  /** A pessoa já respondeu ao menos um recurso. */
   answered: boolean;
   items: SurveyFormItem[];
 };
 
-export type AnswerInput = { deliveryId: string; score: number | null; comment?: string };
-
-export type SurveyResultItem = { deliveryId: string; title: string; groupName: string; average: number | null; responses: number; comments: string[] };
+export type SurveyResultItem = {
+  deliveryId: string;
+  title: string;
+  groupName: string;
+  description: string | null;
+  status: DeliveryStatus;
+  check: CheckStatus;
+  evidence: ResourceEvidence;
+  alerts: ResultAlert[];
+};
 
 export type SurveyResults = {
   id: string;
   token: string;
   title: string;
+  audience: string | null;
+  dueDate: string | null;
   open: boolean;
   published: boolean;
   /** Pesquisa própria de uma entrega: não se apaga, só se encerra. */
   own: boolean;
+  labels: Labels;
   respondents: number;
   items: SurveyResultItem[];
 };

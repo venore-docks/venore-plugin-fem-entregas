@@ -1,7 +1,7 @@
 "use server";
 
 import { isPluginActive, type OperationResult } from "@venore/plugin-sdk";
-import type { AnswerInput, MemberRole, PanelSettings, SaveDeliveryInput } from "../contracts/types";
+import type { AnswerInput, MemberRole, NewSurveyInput, PanelSettings, SaveDeliveryInput } from "../contracts/types";
 import { answerSurveyHandler } from "../features/answer-survey/handler";
 import { importDeliveriesHandler } from "../features/import-deliveries/handler";
 import { removeMemberHandler, saveMemberHandler } from "../features/manage-members/handler";
@@ -33,7 +33,7 @@ export async function importDeliveriesAction(input: { json: string }) {
   return run(() => importDeliveriesHandler(input));
 }
 
-export async function createSurveyAction(input: { title: string; deliveryIds: string[] }) {
+export async function createSurveyAction(input: NewSurveyInput) {
   return run(() => createSurveyHandler(input));
 }
 

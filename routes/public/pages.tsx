@@ -1,50 +1,25 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
-import { ChevronRight } from "lucide-react";
-import { isPluginActive } from "@venore/plugin-sdk";
-import { getCurrentUser } from "@venore/plugin-sdk/auth";
 import { Button, cn } from "@venore/plugin-sdk/ui";
-import type { DeliveryView, Labels, PanelData, PanelFilter, PanelScope, PanelSummary, SurveySummary } from "../../contracts/types";
-import { getSurveyFormHandler } from "../../features/answer-survey/handler";
+import type { DeliveryView, Labels, PanelData, PanelFilter, PanelScope, PanelSummary } from "../../contracts/types";
 import { getPanelHandler } from "../../features/get-panel/handler";
-import { getSurveyResultsHandler } from "../../features/get-survey-results/handler";
-import { listSurveysHandler } from "../../features/manage-surveys/handler";
-import { getAccess, type Access } from "../../shared/access";
+import { EvidenceBars, TicketLine } from "../views/evidence";
+import { NO_ACCESS, Problem, enter } from "./gate";
 import { isEditing } from "../../shared/edit-mode";
-import { formatDay, todayIso } from "../../shared/dates";
+import { formatDay } from "../../shared/dates";
 import { HOME, SURVEYS, panelHref, resultsHref, surveyHref } from "../../shared/links";
 import { getSiteOrigin } from "../../shared/origin";
 import { FILTERS, SCOPES, isAccepted, matchesFilter, matchesScope, needsAttention, parseFilter, parseScope, qualityWord, summarize, timingText } from "../../shared/rules/delivery";
 import { isTicketOpen } from "../../shared/rules/ticket";
 import { formatScore, plural } from "../../shared/rules/text";
-import { CopyLink } from "../ui/copy-link";
 import { DeliveryDialog } from "../ui/delivery-dialog";
 import { CopyLinkButton } from "../ui/copy-link-button";
 import { EditModeSwitch } from "../ui/edit-mode-switch";
 import { ExpandToggle, ExpandableRow } from "../ui/expandable-row";
 import { ImportDialog } from "../ui/import-dialog";
-import { NewSurveyDialog } from "../ui/new-survey-dialog";
-import { SurveyControls } from "../ui/survey-controls";
-import { SurveyFormView } from "../ui/survey-form";
-import { CheckBadge, DotBadge, EMPTY_CLASS, Frame, LIST_CLASS, Notice, QualityText, ROW_LINK_CLASS, ScoreSparkline, SectionTitle, StatusBadge, TallyDetail, TicketList } from "../views/shared";
+import { CheckBadge, Frame, Notice, ScoreSparkline, SectionTitle, StatusBadge, TallyDetail, TicketList } from "../views/shared";
 
 // Telas dentro da casca do portal. Rota pública de plugin não tem login automático: cada página confere a sessão.
 // O painel e a lista de pesquisas pedem permissão; o link da pesquisa abre para qualquer pessoa logada.
-
-async function enter(returnPath: string): Promise<Access> {
-  if (!(await isPluginActive("entregas"))) notFound();
-  const user = await getCurrentUser();
-  if (!user.success || !user.data) redirect(`/login?callbackUrl=${encodeURIComponent(returnPath)}`);
-  const access = await getAccess();
-  if (!access.success) notFound();
-  return access.data;
-}
-
-function Problem({ message }: { message: string }) {
-  return <p className={EMPTY_CLASS}>{message}</p>;
-}
-
-const NO_ACCESS = "Você não está na lista de quem acessa o painel de entregas. Peça a inclusão a quem administra o portal.";
 
 // ---- painel
 
@@ -77,7 +52,7 @@ function Summary({ summary, labels, scope }: { summary: PanelSummary; labels: La
     {
       label: "Qualidade",
       value: summary.average === null ? "—" : `${formatScore(summary.average)} de 10`,
-      hint: summary.average === null ? "Nenhuma entrega avaliada" : `${qualityWord(summary.average)} · ${summary.rated} de ${summary.applicable} avaliadas`,
+      hint: summary.average === null ? "Nenhum recurso avaliado" : `${qualityWord(summary.average)} · ${summary.rated} de ${summary.applicable} avaliados`,
     },
   ];
   return (
@@ -131,7 +106,7 @@ function PanelNav({ filter, scope, all, labels }: { filter: PanelFilter; scope: 
   const inFilter = all.filter((delivery) => matchesFilter(delivery, filter));
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b">
-      <nav aria-label="Filtrar entregas" className="flex min-w-0 gap-5 overflow-x-auto">
+      <nav aria-label="Filtrar recursos" className="flex min-w-0 gap-5 overflow-x-auto">
         {FILTERS.map((current) => {
           const count = inScope.filter((delivery) => matchesFilter(delivery, current)).length;
           const active = current === filter;
@@ -223,15 +198,21 @@ function checkedLineOf(delivery: DeliveryView): string {
 }
 
 function hasDetail(delivery: DeliveryView): boolean {
-  return Boolean(delivery.notes || delivery.checkNote || checkedLineOf(delivery) || delivery.tickets.length > 0 || delivery.tally);
+  return Boolean(delivery.description || delivery.notes || delivery.checkNote || checkedLineOf(delivery) || delivery.tickets.length > 0 || delivery.tally);
 }
 
-/** O que fica recolhido na linha: observação inteira, a validação, os protocolos e o totalizador da pesquisa. */
+/** O que fica recolhido na linha: para que serve, observação inteira, a validação, os protocolos e a pesquisa. */
 function DeliveryDetail({ delivery, labels }: { delivery: DeliveryView; labels: Labels }) {
   const checkedLine = checkedLineOf(delivery);
   const open = delivery.tickets.filter((ticket) => isTicketOpen(ticket.status)).length;
   return (
     <div className="space-y-5">
+      {delivery.description && (
+        <section className="space-y-1">
+          <h3 className="text-sm font-semibold text-foreground">Para que serve</h3>
+          <p className="max-w-prose text-sm break-words whitespace-pre-line text-muted-foreground">{delivery.description}</p>
+        </section>
+      )}
       {(delivery.notes || delivery.checkNote || checkedLine) && (
         <div className="grid gap-5 md:grid-cols-2">
           {delivery.notes && (
@@ -261,6 +242,13 @@ function DeliveryDetail({ delivery, labels }: { delivery: DeliveryView; labels: 
           <TicketList tickets={delivery.tickets} label={labels.ticket} />
         </section>
       )}
+      {delivery.tally && delivery.tally.evidence.responses > delivery.tally.evidence.unknown && (
+        <section className="space-y-3">
+          <h3 className="text-sm font-semibold text-foreground">O que dizem as pesquisas</h3>
+          <EvidenceBars evidence={delivery.tally.evidence} />
+          <TicketLine evidence={delivery.tally.evidence} labels={labels} />
+        </section>
+      )}
       {delivery.tally && <TallyDetail tally={delivery.tally} />}
     </div>
   );
@@ -276,7 +264,9 @@ function DeliveryRow({ delivery, editing, data, origin }: { delivery: DeliveryVi
   const main = (
     <div className={cn("space-y-3 px-4 py-3 sm:space-y-0", editing ? COLUMNS_EDITING : COLUMNS)}>
       <div className="min-w-0 space-y-1">
-        <p className="text-sm font-medium break-words text-foreground">{delivery.title}</p>
+        <p className="text-sm font-medium break-words text-foreground" title={delivery.description ?? undefined}>
+          {delivery.title}
+        </p>
         {/* Título + uma linha de metadados (contrato, prazo/atraso). O resto abre em "Detalhes". */}
         <p className="text-xs text-muted-foreground">
           {delivery.inContract ? (delivery.contractRef ?? "Prevista em contrato") : "Fora do contrato"}
@@ -332,7 +322,7 @@ function DeliveryRow({ delivery, editing, data, origin }: { delivery: DeliveryVi
 function ListHead({ labels, editing }: { labels: Labels; editing: boolean }) {
   return (
     <div aria-hidden className={cn("hidden border-b bg-muted/50 px-4 py-2 text-xs text-muted-foreground", editing ? COLUMNS_EDITING : COLUMNS)}>
-      <span>Entrega</span>
+      <span>Recurso</span>
       <span>{labels.vendor}</span>
       <span>{labels.client}</span>
       <span>Pesquisa</span>
@@ -376,7 +366,7 @@ export async function HomePage({ searchParams }: { searchParams: Promise<{ filtr
           {capabilities.manage && <EditModeSwitch on={editing} />}
           {editing && data && <ImportDialog />}
           <Button variant="outline" asChild>
-            <Link href={SURVEYS}>Pesquisas de qualidade</Link>
+            <Link href={SURVEYS}>Pesquisas de recursos</Link>
           </Button>
           {editing && data && <DeliveryDialog groupNames={data.groupNames} labels={data.labels} />}
         </div>
@@ -392,15 +382,15 @@ export async function HomePage({ searchParams }: { searchParams: Promise<{ filtr
           {summary.divergent > 0 && filter !== "divergent" && (
             <Notice tone="warning">
               {summary.divergent === 1
-                ? `Uma entrega está como “Entregue” na situação ${labels.vendor} e contestada na situação ${labels.client}.`
-                : `${summary.divergent} entregas estão como “Entregue” na situação ${labels.vendor} e contestadas na situação ${labels.client}.`}{" "}
+                ? `Um recurso está como “Entregue” na situação ${labels.vendor} e contestado na situação ${labels.client}.`
+                : `${summary.divergent} recursos estão como “Entregue” na situação ${labels.vendor} e contestados na situação ${labels.client}.`}{" "}
               <Link href={panelHref("divergent", scope)} className="font-medium underline underline-offset-2">
                 Ver as divergências
               </Link>
             </Notice>
           )}
           <PanelNav filter={filter} scope={scope} all={all} labels={labels} />
-          {groups.length === 0 && <Problem message="Nenhuma entrega neste filtro." />}
+          {groups.length === 0 && <Problem message="Nenhum recurso neste filtro." />}
           {groups.map((group) => {
             const applicable = group.deliveries.filter((delivery) => delivery.status !== "not_applicable" && matchesScope(delivery, scope));
             const claimed = applicable.filter((delivery) => delivery.status === "delivered").length;
@@ -426,190 +416,3 @@ export async function HomePage({ searchParams }: { searchParams: Promise<{ filtr
 }
 
 // ---- pesquisas
-
-export async function SurveysPage() {
-  const access = await enter(SURVEYS);
-  const { capabilities } = access;
-  const back = { href: HOME, label: "Entregas" };
-  if (!capabilities.view) {
-    return (
-      <Frame title="Pesquisas de qualidade" back={back}>
-        <Problem message={NO_ACCESS} />
-      </Frame>
-    );
-  }
-  const editing = await isEditing(capabilities.manage);
-  const result = await listSurveysHandler();
-  const data = result.success ? result.data : null;
-
-  return (
-    <Frame
-      title="Pesquisas de qualidade"
-      subtitle="Cada pesquisa é um link. Toda entrega confirmada pela instituição ganha a sua sozinha; dá também para juntar várias entregas de uma área numa pesquisa só, entregues ou não. Só responde quem entra com a conta do portal; cada pessoa responde uma vez e pode ajustar."
-      back={back}
-      actions={
-        capabilities.manage && (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <EditModeSwitch on={editing} />
-            {editing && data && <NewSurveyDialog candidates={data.candidates} />}
-          </div>
-        )
-      }
-    >
-      {!result.success && <Problem message={result.error.message} />}
-      {data && data.surveys.length === 0 && (
-        <Problem message={data.candidates.length === 0 ? "Nenhuma pesquisa ainda. Cadastre as entregas no painel; quando a instituição confirmar uma, a pesquisa dela aparece aqui sozinha." : "Nenhuma pesquisa criada ainda."} />
-      )}
-      {data && data.surveys.length > 0 && (
-        <>
-          <SurveyList title="Por entrega" hint="Criadas sozinhas quando a instituição confirma a entrega (com ou sem ressalvas). Uma por entrega." surveys={data.surveys.filter((survey) => survey.own)} />
-          <SurveyList title="Por área" hint="Criadas à mão, com várias entregas de uma área." surveys={data.surveys.filter((survey) => !survey.own)} />
-        </>
-      )}
-    </Frame>
-  );
-}
-
-function SurveyList({ title, hint, surveys }: { title: string; hint: string; surveys: SurveySummary[] }) {
-  if (surveys.length === 0) return null;
-  return (
-    <section className="space-y-3">
-      <SectionTitle aside={plural(surveys.length, "pesquisa", "pesquisas")}>{title}</SectionTitle>
-      <p className="text-sm text-muted-foreground">{hint}</p>
-      <ul className={LIST_CLASS}>
-        {surveys.map((survey) => (
-          <li key={survey.id}>
-            <Link href={resultsHref(survey.token)} className={ROW_LINK_CLASS}>
-              <span className="min-w-0 flex-1 space-y-0.5">
-                <span className="block truncate text-sm font-medium text-foreground">{survey.title}</span>
-                <span className="block truncate text-xs text-muted-foreground">
-                  {survey.own ? "" : `${plural(survey.itemCount, "entrega", "entregas")} · `}
-                  {survey.respondents === 0 ? "ninguém respondeu ainda" : plural(survey.respondents, "pessoa respondeu", "pessoas responderam")} · criada em {formatDay(todayIso(new Date(survey.createdAt)))}
-                </span>
-              </span>
-              {survey.published && <DotBadge tone="success">Resultado publicado</DotBadge>}
-              <DotBadge tone={survey.open ? "warning" : "muted"}>{survey.open ? "Aberta" : "Encerrada"}</DotBadge>
-              <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-/** O link que vai para quem responde. Abre para qualquer pessoa logada. */
-export async function SurveyPage({ params }: { params: Promise<{ token: string }> }) {
-  const { token } = await params;
-  const access = await enter(surveyHref(token));
-  const result = await getSurveyFormHandler(token);
-  if (!result.success) notFound();
-  const form = result.data;
-  const seesResults = form.published || access.capabilities.view;
-
-  return (
-    <Frame
-      title={form.title}
-      subtitle="Pesquisa de qualidade: dê uma nota de 1 a 10 a cada entrega que você usa e escreva o que quiser sobre ela."
-      width="medium"
-      back={access.capabilities.view ? { href: SURVEYS, label: "Pesquisas" } : undefined}
-      actions={
-        seesResults && (
-          <Button variant="outline" asChild>
-            <Link href={resultsHref(form.token)}>Ver resultado</Link>
-          </Button>
-        )
-      }
-    >
-      {form.items.length === 0 ? (
-        <Problem message="Esta pesquisa não tem entregas para avaliar." />
-      ) : form.open ? (
-        <>
-          <Notice>
-            Você responde como <span className="font-medium">{access.viewer.name}</span>. Pode voltar a este link e ajustar as notas enquanto a pesquisa estiver aberta. Se outras pessoas da sua área
-            usam essas funções, repasse o link: cada uma responde com a própria conta. Os comentários aparecem no resultado sem o nome de quem escreveu.
-          </Notice>
-          <SurveyFormView form={form} />
-        </>
-      ) : (
-        <Notice>Esta pesquisa foi encerrada e não aceita mais respostas.{form.answered ? " Suas respostas foram registradas." : ""}</Notice>
-      )}
-    </Frame>
-  );
-}
-
-export async function SurveyResultsPage({ params }: { params: Promise<{ token: string }> }) {
-  const { token } = await params;
-  const access = await enter(resultsHref(token));
-  const { capabilities } = access;
-  const result = await getSurveyResultsHandler(token);
-  if (!result.success) {
-    if (result.error.code !== "NOT_PUBLISHED") notFound();
-    return (
-      <Frame title="Resultado da pesquisa" width="medium" back={{ href: surveyHref(token), label: "Pesquisa" }}>
-        <Problem message={result.error.message} />
-      </Frame>
-    );
-  }
-  const data = result.data;
-  const editing = await isEditing(capabilities.manage);
-  const url = `${await getSiteOrigin()}${surveyHref(data.token)}`;
-  const rated = data.items.filter((item) => item.average !== null);
-  const overall = rated.length > 0 ? Math.round((rated.reduce((total, item) => total + (item.average ?? 0), 0) / rated.length) * 10) / 10 : null;
-
-  return (
-    <Frame
-      title={data.title}
-      subtitle={
-        <>
-          Resultado da pesquisa de qualidade · {data.respondents === 0 ? "ninguém respondeu ainda" : plural(data.respondents, "pessoa respondeu", "pessoas responderam")}
-          {overall !== null ? ` · média ${formatScore(overall)} de 10` : ""}
-        </>
-      }
-      width="medium"
-      back={capabilities.view ? { href: SURVEYS, label: "Pesquisas" } : { href: surveyHref(data.token), label: "Pesquisa" }}
-      actions={
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          {capabilities.manage && <EditModeSwitch on={editing} />}
-          {data.published && <DotBadge tone="success">Resultado publicado</DotBadge>}
-          <DotBadge tone={data.open ? "warning" : "muted"}>{data.open ? "Aberta" : "Encerrada"}</DotBadge>
-        </div>
-      }
-    >
-      {capabilities.view && (
-        <section className="space-y-3">
-          <SectionTitle>Link para responder</SectionTitle>
-          <p className="text-sm text-muted-foreground">Envie ao gestor da área. Ele responde sozinho ou repassa para a equipe; quem abrir precisa entrar com a conta do portal.</p>
-          <CopyLink url={url} />
-          {editing && <SurveyControls surveyId={data.id} open={data.open} published={data.published} own={data.own} />}
-        </section>
-      )}
-
-      <section className="space-y-3">
-        <SectionTitle>Notas por entrega</SectionTitle>
-        <ul className={LIST_CLASS}>
-          {data.items.map((item) => (
-            <li key={item.deliveryId} className="space-y-2 px-4 py-3">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0 space-y-0.5">
-                  <p className="text-sm font-medium break-words text-foreground">{item.title}</p>
-                  <p className="text-xs text-muted-foreground">{item.groupName}</p>
-                </div>
-                <QualityText quality={item.average === null ? null : { average: item.average, responses: item.responses }} />
-              </div>
-              {item.comments.length > 0 && (
-                <ul className="space-y-1 border-l-2 pl-3 text-sm text-muted-foreground">
-                  {item.comments.map((comment, index) => (
-                    <li key={index} className="break-words whitespace-pre-line">
-                      {comment}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
-    </Frame>
-  );
-}
