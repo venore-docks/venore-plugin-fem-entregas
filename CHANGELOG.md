@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0
+
+- Modo de visualização e modo de edição. Quem consulta só vê. Quem gerencia abre em visualização e liga o
+  "Modo de edição" para cadastrar, importar, editar, criar pesquisas e publicar resultados (vale por 8 horas).
+
 ## 0.2.0
 
 - Acesso ao painel pela lista de `/admin/entregas` (papéis Consulta e Gerencia), conferida no servidor em toda tela e

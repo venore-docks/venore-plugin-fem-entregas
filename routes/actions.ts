@@ -8,6 +8,7 @@ import { removeMemberHandler, saveMemberHandler } from "../features/manage-membe
 import { createSurveyHandler, removeSurveyHandler, setSurveyOpenHandler, setSurveyPublishedHandler } from "../features/manage-surveys/handler";
 import { removeDeliveryHandler, saveDeliveryHandler } from "../features/save-delivery/handler";
 import { searchPeopleHandler } from "../features/search-people/handler";
+import { setEditModeHandler } from "../features/set-edit-mode/handler";
 
 // Ações do servidor. Cada uma só confere se o plugin está ativo e chama um handler: quem valida e autoriza é ele.
 
@@ -61,4 +62,8 @@ export async function saveMemberAction(input: { email: string; role: MemberRole 
 
 export async function removeMemberAction(input: { email: string }) {
   return run(() => removeMemberHandler(input));
+}
+
+export async function setEditModeAction(input: { on: boolean }) {
+  return run(() => setEditModeHandler(input));
 }

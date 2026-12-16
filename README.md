@@ -34,6 +34,9 @@ conferida no servidor em toda página e toda ação (esconder o menu não proteg
 | Consulta | Vê o painel e os resultados das pesquisas |
 | Gerencia | Também cadastra e atualiza entregas, importa a lista, cria pesquisas e publica resultados |
 
+Quem gerencia abre o painel em **modo de visualização** (igual ao de quem consulta) e liga o switch **Modo de
+edição** para ver os botões de cadastrar, importar, editar, criar pesquisa e publicar. A escolha vale por 8 horas.
+
 A única permissão do plugin é `entregas.configurar`: abre `/admin/entregas` para escolher quem entra na lista. As
 pessoas são escolhidas pelo mesmo seletor das outras telas do portal (contas aprovadas, por nome ou e-mail).
 

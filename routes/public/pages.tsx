@@ -10,6 +10,7 @@ import { getPanelHandler } from "../../features/get-panel/handler";
 import { getSurveyResultsHandler } from "../../features/get-survey-results/handler";
 import { listSurveysHandler } from "../../features/manage-surveys/handler";
 import { getAccess, type Access } from "../../shared/access";
+import { isEditing } from "../../shared/edit-mode";
 import { formatDay, todayIso } from "../../shared/dates";
 import { HOME, SURVEYS, panelHref, resultsHref, surveyHref } from "../../shared/links";
 import { getSiteOrigin } from "../../shared/origin";
@@ -17,6 +18,7 @@ import { matchesFilter, needsAttention, parseFilter, qualityWord, timingText } f
 import { formatScore, plural } from "../../shared/rules/text";
 import { CopyLink } from "../ui/copy-link";
 import { DeliveryDialog } from "../ui/delivery-dialog";
+import { EditModeSwitch } from "../ui/edit-mode-switch";
 import { ImportDialog } from "../ui/import-dialog";
 import { NewSurveyDialog } from "../ui/new-survey-dialog";
 import { SurveyControls } from "../ui/survey-controls";
@@ -140,6 +142,8 @@ export async function HomePage({ searchParams }: { searchParams: Promise<{ filtr
       </Frame>
     );
   }
+  // Quem só consulta nunca edita; quem gerencia edita só com o switch ligado (padrão: visualização).
+  const editing = await isEditing(capabilities.manage);
   const filter = parseFilter((await searchParams).filtro);
   const result = await getPanelHandler();
   const data = result.success ? result.data : null;
@@ -151,18 +155,19 @@ export async function HomePage({ searchParams }: { searchParams: Promise<{ filtr
       title="Entregas"
       subtitle="O que o fornecedor se comprometeu a entregar, o que já entregou, o que está atrasado e a qualidade de cada entrega."
       actions={
-        <div className="flex flex-wrap items-center gap-2">
-          {capabilities.manage && data && <ImportDialog />}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {capabilities.manage && <EditModeSwitch on={editing} />}
+          {editing && data && <ImportDialog />}
           <Button variant="outline" asChild>
             <Link href={SURVEYS}>Pesquisas de qualidade</Link>
           </Button>
-          {capabilities.manage && data && <DeliveryDialog groupNames={data.groupNames} />}
+          {editing && data && <DeliveryDialog groupNames={data.groupNames} />}
         </div>
       }
     >
       {!result.success && <Problem message={result.error.message} />}
       {data && all.length === 0 && (
-        <Problem message={capabilities.manage ? "Nenhuma entrega cadastrada. Use “Importar lista” para trazer todas de uma vez, ou “Nova entrega” para cadastrar uma a uma." : "Nenhuma entrega cadastrada ainda."} />
+        <Problem message={editing ? "Nenhuma entrega cadastrada. Use “Importar lista” para trazer todas de uma vez, ou “Nova entrega” para cadastrar uma a uma." : capabilities.manage ? "Nenhuma entrega cadastrada. Ligue o modo de edição para importar a lista." : "Nenhuma entrega cadastrada ainda."} />
       )}
       {data && all.length > 0 && (
         <>
@@ -185,7 +190,7 @@ export async function HomePage({ searchParams }: { searchParams: Promise<{ filtr
                 <SectionTitle aside={`${delivered} de ${applicable} entregues`}>{group.name}</SectionTitle>
                 <ul className={LIST_CLASS}>
                   {group.shown.map((delivery) => (
-                    <DeliveryRow key={delivery.id} delivery={delivery} canManage={capabilities.manage} groupNames={data.groupNames} />
+                    <DeliveryRow key={delivery.id} delivery={delivery} canManage={editing} groupNames={data.groupNames} />
                   ))}
                 </ul>
               </section>
@@ -210,6 +215,7 @@ export async function SurveysPage() {
       </Frame>
     );
   }
+  const editing = await isEditing(capabilities.manage);
   const result = await listSurveysHandler();
   const data = result.success ? result.data : null;
 
@@ -218,7 +224,14 @@ export async function SurveysPage() {
       title="Pesquisas de qualidade"
       subtitle="Cada pesquisa é um link com as entregas de uma área. O gestor responde sozinho ou repassa o link para a equipe; cada pessoa responde uma vez, com a conta do portal."
       back={back}
-      actions={capabilities.manage && data && <NewSurveyDialog candidates={data.candidates} />}
+      actions={
+        capabilities.manage && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <EditModeSwitch on={editing} />
+            {editing && data && <NewSurveyDialog candidates={data.candidates} />}
+          </div>
+        )
+      }
     >
       {!result.success && <Problem message={result.error.message} />}
       {data && data.surveys.length === 0 && (
@@ -302,6 +315,7 @@ export async function SurveyResultsPage({ params }: { params: Promise<{ token: s
     );
   }
   const data = result.data;
+  const editing = await isEditing(capabilities.manage);
   const url = `${await getSiteOrigin()}${surveyHref(data.token)}`;
   const rated = data.items.filter((item) => item.average !== null);
   const overall = rated.length > 0 ? Math.round((rated.reduce((total, item) => total + (item.average ?? 0), 0) / rated.length) * 10) / 10 : null;
@@ -318,7 +332,8 @@ export async function SurveyResultsPage({ params }: { params: Promise<{ token: s
       width="medium"
       back={capabilities.view ? { href: SURVEYS, label: "Pesquisas" } : { href: surveyHref(data.token), label: "Pesquisa" }}
       actions={
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {capabilities.manage && <EditModeSwitch on={editing} />}
           {data.published && <DotBadge tone="success">Resultado publicado</DotBadge>}
           <DotBadge tone={data.open ? "warning" : "muted"}>{data.open ? "Aberta" : "Encerrada"}</DotBadge>
         </div>
@@ -329,7 +344,7 @@ export async function SurveyResultsPage({ params }: { params: Promise<{ token: s
           <SectionTitle>Link para responder</SectionTitle>
           <p className="text-sm text-muted-foreground">Envie ao gestor da área. Ele responde sozinho ou repassa para a equipe; quem abrir precisa entrar com a conta do portal.</p>
           <CopyLink url={url} />
-          {capabilities.manage && <SurveyControls surveyId={data.id} open={data.open} published={data.published} />}
+          {editing && <SurveyControls surveyId={data.id} open={data.open} published={data.published} />}
         </section>
       )}
 

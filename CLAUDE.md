@@ -12,6 +12,8 @@ Plugin do Venore Docks (`@venore/plugin-fem-entregas`, chave `entregas`). Valem 
   uma pesquisa: qualquer pessoa logada com o link. Resultado: lista, ou link depois de publicado.
 - Seletor de pessoas: `routes/ui/person-picker.tsx`, cópia do mesmo componente do Patrimônio (o SDK não tem um
   compartilhado). Mantenha os dois iguais.
+- Modo de edição (`shared/edit-mode.ts`, cookie de 8 h): só preferência de tela para quem gerencia, padrão
+  visualização. Não é trava: os handlers continuam exigindo `requireCapability("manage")`.
 - O atraso nunca é gravado: `timingOf` em `shared/rules/delivery.ts` calcula na leitura.
 - Comentários da pesquisa saem no resultado sem o nome de quem escreveu.
 - Migrations só com `scripts\db-generate.ps1`; nunca editar `migrations/meta/_journal.json`.
