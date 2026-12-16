@@ -60,9 +60,10 @@ export function needsAttention(timing: Timing): boolean {
   return timing.kind === "overdue";
 }
 
+/** A palavra da média (escala de 1 a 10). */
 export function qualityWord(average: number): "Boa" | "Regular" | "Ruim" {
-  if (average >= 4) return "Boa";
-  return average >= 3 ? "Regular" : "Ruim";
+  if (average >= 8) return "Boa";
+  return average >= 6 ? "Regular" : "Ruim";
 }
 
 /** Média com uma casa; null sem notas. */

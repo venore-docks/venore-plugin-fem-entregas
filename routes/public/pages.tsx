@@ -53,7 +53,7 @@ function Summary({ data }: { data: PanelData }) {
     { label: "Atrasadas", value: String(summary.overdue), hint: summary.deliveredLate > 0 ? `e ${plural(summary.deliveredLate, "entregue", "entregues")} com atraso` : "Fora do prazo e não entregues", alert: summary.overdue > 0 },
     {
       label: "Qualidade",
-      value: summary.average === null ? "—" : `${formatScore(summary.average)} de 5`,
+      value: summary.average === null ? "—" : `${formatScore(summary.average)} de 10`,
       hint: summary.average === null ? "Nenhuma entrega avaliada" : `${qualityWord(summary.average)} · ${summary.rated} de ${summary.delivered} avaliadas`,
     },
   ];
@@ -273,7 +273,7 @@ export async function SurveyPage({ params }: { params: Promise<{ token: string }
   return (
     <Frame
       title={form.title}
-      subtitle="Pesquisa de qualidade: dê uma nota de 1 a 5 a cada entrega que você usa."
+      subtitle="Pesquisa de qualidade: dê uma nota de 1 a 10 a cada entrega que você usa e escreva o que quiser sobre ela."
       width="medium"
       back={access.capabilities.view ? { href: SURVEYS, label: "Pesquisas" } : undefined}
       actions={
@@ -326,7 +326,7 @@ export async function SurveyResultsPage({ params }: { params: Promise<{ token: s
       subtitle={
         <>
           Resultado da pesquisa de qualidade · {data.respondents === 0 ? "ninguém respondeu ainda" : plural(data.respondents, "pessoa respondeu", "pessoas responderam")}
-          {overall !== null ? ` · média ${formatScore(overall)} de 5` : ""}
+          {overall !== null ? ` · média ${formatScore(overall)} de 10` : ""}
         </>
       }
       width="medium"

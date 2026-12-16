@@ -48,9 +48,9 @@ export function QualityText({ quality }: { quality: Quality }) {
   return (
     <span className="text-right text-xs text-muted-foreground">
       <span className="block text-sm font-medium text-foreground tabular-nums">
-        {formatScore(quality.average)} <span className="font-normal text-muted-foreground">de 5 · {qualityWord(quality.average)}</span>
+        {formatScore(quality.average)} <span className="font-normal text-muted-foreground">de 10 · {qualityWord(quality.average)}</span>
       </span>
-      {plural(quality.responses, "resposta", "respostas")}
+      {plural(quality.responses, "nota", "notas")}
     </span>
   );
 }

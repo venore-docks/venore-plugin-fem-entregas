@@ -27,7 +27,7 @@ export type Timing =
   | { kind: "delivered_on_time" }
   | { kind: "delivered_late"; days: number };
 
-/** Nota média (1 a 5) e quantas respostas a compõem. null = ninguém avaliou. */
+/** Nota média (1 a 10) e quantas notas a compõem. null = ninguém deu nota. */
 export type Quality = { average: number; responses: number } | null;
 
 export type DeliveryView = {

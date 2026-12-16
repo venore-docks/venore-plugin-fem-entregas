@@ -15,6 +15,13 @@
       "when": 1797436244321,
       "tag": "0001_access_list",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797441783148,
+      "tag": "0002_survey_scale_10",
+      "breakpoints": true
     }
   ]
 }

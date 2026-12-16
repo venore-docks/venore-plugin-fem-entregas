@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, avg, count, countDistinct, desc, eq, inArray, max } from "drizzle-orm";
+import { and, asc, avg, count, countDistinct, desc, eq, inArray, isNotNull, max } from "drizzle-orm";
 import { db } from "@venore/plugin-sdk";
 import { answers, deliveries, members, surveyItems, surveys } from "../database/schema";
 import type { MemberRole, Viewer } from "../contracts/types";
@@ -80,11 +80,12 @@ export async function deleteDelivery(id: string): Promise<void> {
   await db.delete(deliveries).where(eq(deliveries.id, id));
 }
 
-/** Nota média e número de respostas de cada entrega avaliada, somando todas as pesquisas. */
+/** Nota média e número de notas de cada entrega avaliada, somando todas as pesquisas. Resposta só com texto não conta. */
 export async function listQuality(): Promise<{ deliveryId: string; average: number; responses: number }[]> {
   const rows = await db
-    .select({ deliveryId: answers.deliveryId, average: avg(answers.score), responses: count() })
+    .select({ deliveryId: answers.deliveryId, average: avg(answers.score), responses: count(answers.score) })
     .from(answers)
+    .where(isNotNull(answers.score))
     .groupBy(answers.deliveryId);
   return rows.map((row) => ({ deliveryId: row.deliveryId, average: Number(row.average ?? 0), responses: row.responses }));
 }
@@ -160,11 +161,11 @@ export async function listAnswersBy(surveyId: string, email: string): Promise<An
     .where(and(eq(answers.surveyId, surveyId), eq(answers.respondentEmail, email)));
 }
 
-/** Grava as respostas de uma pessoa: regrava as com nota e tira as que ficaram sem nota. Tudo ou nada. */
+/** Grava as respostas de uma pessoa: regrava as que têm nota ou texto e tira as que ficaram vazias. Tudo ou nada. */
 export async function saveAnswers(input: {
   surveyId: string;
   respondent: Viewer;
-  rated: readonly { deliveryId: string; score: number; comment: string | null }[];
+  saved: readonly { deliveryId: string; score: number | null; comment: string | null }[];
   cleared: readonly string[];
 }): Promise<void> {
   const now = new Date();
@@ -174,7 +175,7 @@ export async function saveAnswers(input: {
         .delete(answers)
         .where(and(eq(answers.surveyId, input.surveyId), eq(answers.respondentEmail, input.respondent.email), inArray(answers.deliveryId, [...input.cleared])));
     }
-    for (const answer of input.rated) {
+    for (const answer of input.saved) {
       await tx
         .insert(answers)
         .values({ surveyId: input.surveyId, deliveryId: answer.deliveryId, respondentEmail: input.respondent.email, respondentName: input.respondent.name, score: answer.score, comment: answer.comment, updatedAt: now })

@@ -19,7 +19,8 @@ Acompanha o que um fornecedor se comprometeu a entregar: o que está **previsto 
   O atraso não é digitado: sai do prazo, do dia da entrega e do dia de hoje.
 - **Pesquisa**: quem gerencia escolhe as entregas de uma área (só as já entregues) e recebe um link. O gestor da
   área responde sozinho ou repassa o link para a equipe. Cada pessoa responde uma vez, com a conta do portal, e pode
-  voltar para ajustar enquanto a pesquisa estiver aberta. Nota de 1 a 5 e comentário opcional por entrega.
+  voltar para ajustar enquanto a pesquisa estiver aberta. Por entrega: nota de 1 a 10 e texto livre sem limite de
+  tamanho, os dois opcionais.
 - **Resultado**: média e número de respostas por entrega, e os comentários sem o nome de quem escreveu. Quem tem
   acesso ao painel vê sempre; ao **publicar**, quem tem o link da pesquisa também vê. A nota de cada entrega no painel
   é a média de todas as respostas que ela recebeu.

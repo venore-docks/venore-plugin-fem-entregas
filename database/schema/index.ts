@@ -72,7 +72,8 @@ export const surveyItems = entregasSchema.table(
   (table) => [primaryKey({ columns: [table.surveyId, table.deliveryId] })],
 );
 
-// Uma resposta: a nota (1 a 5) de uma pessoa para uma entrega, numa pesquisa. Responder de novo substitui.
+// Uma resposta: a nota (1 a 10) e/ou o texto livre de uma pessoa para uma entrega, numa pesquisa. A nota é opcional
+// (dá para só escrever); o texto não tem limite. Responder de novo substitui.
 export const answers = entregasSchema.table(
   "answers",
   {
@@ -84,7 +85,7 @@ export const answers = entregasSchema.table(
       .references(() => deliveries.id, { onDelete: "cascade" }),
     respondentEmail: text("respondent_email").notNull(),
     respondentName: text("respondent_name").notNull(),
-    score: integer("score").notNull(),
+    score: integer("score"),
     comment: text("comment"),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

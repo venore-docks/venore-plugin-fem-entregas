@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- Pesquisa com nota de 1 a 10 (era de 1 a 5). As notas já dadas viram o dobro, para não misturar escalas.
+- Texto livre por entrega sempre visível e sem limite de tamanho. Nota e texto são opcionais: dá para só escrever.
+- Média e "Boa / Regular / Ruim" na escala de 10 (Boa a partir de 8, Regular a partir de 6).
+
 ## 0.3.0
 
 - Modo de visualização e modo de edição. Quem consulta só vê. Quem gerencia abre em visualização e liga o

@@ -5,37 +5,47 @@ import { cleanLongText } from "./text";
 
 // Regras da pesquisa de qualidade. Puro.
 
-export const SCORE_LABEL: Record<number, string> = { 1: "Péssima", 2: "Ruim", 3: "Regular", 4: "Boa", 5: "Ótima" };
-export const SCORES: readonly number[] = [1, 2, 3, 4, 5];
+export const SCORE_MAX = 10;
+export const SCORES: readonly number[] = Array.from({ length: SCORE_MAX }, (_, index) => index + 1);
+
+/** A palavra de cada nota, de 1 a 10. */
+export function scoreLabel(score: number): string {
+  if (score <= 2) return "Péssima";
+  if (score <= 4) return "Ruim";
+  if (score <= 6) return "Regular";
+  return score <= 8 ? "Boa" : "Ótima";
+}
 
 export function isScore(value: unknown): value is number {
-  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 5;
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= SCORE_MAX;
 }
 
 export type CleanAnswers = {
-  /** Itens com nota: gravados (ou regravados). */
-  rated: { deliveryId: string; score: number; comment: string | null }[];
-  /** Itens sem nota ("não uso / não sei avaliar"): a resposta anterior, se houver, sai. */
+  /** Itens com nota, com texto ou com os dois: gravados (ou regravados). */
+  saved: { deliveryId: string; score: number | null; comment: string | null }[];
+  /** Itens sem nota e sem texto ("não uso"): a resposta anterior, se houver, sai. */
   cleared: string[];
 };
 
-/** Confere as respostas contra as entregas da pesquisa. Item fora da pesquisa ou repetido derruba o envio inteiro. */
+/**
+ * Confere as respostas contra as entregas da pesquisa. O texto livre não tem limite de tamanho e vale sozinho, sem
+ * nota. Item fora da pesquisa ou repetido derruba o envio inteiro.
+ */
 export function cleanAnswers(input: unknown, allowedIds: readonly string[]): OperationResult<CleanAnswers> {
   if (!Array.isArray(input)) return failure("VALIDATION", "Respostas inválidas.");
   const allowed = new Set(allowedIds);
   const seen = new Set<string>();
-  const result: CleanAnswers = { rated: [], cleared: [] };
+  const result: CleanAnswers = { saved: [], cleared: [] };
   for (const entry of input as AnswerInput[]) {
     const deliveryId = typeof entry?.deliveryId === "string" ? entry.deliveryId : "";
     if (!allowed.has(deliveryId) || seen.has(deliveryId)) return failure("VALIDATION", "Uma das respostas não pertence a esta pesquisa.");
     seen.add(deliveryId);
-    if (entry.score === null || entry.score === undefined) {
-      result.cleared.push(deliveryId);
-      continue;
-    }
-    if (!isScore(entry.score)) return failure("VALIDATION", "A nota vai de 1 a 5.");
-    result.rated.push({ deliveryId, score: entry.score, comment: cleanLongText(entry.comment, 1000) || null });
+    const score = entry.score ?? null;
+    if (score !== null && !isScore(score)) return failure("VALIDATION", `A nota vai de 1 a ${SCORE_MAX}.`);
+    const comment = cleanLongText(entry.comment) || null;
+    if (score === null && comment === null) result.cleared.push(deliveryId);
+    else result.saved.push({ deliveryId, score, comment });
   }
-  if (result.rated.length === 0) return failure("VALIDATION", "Dê nota a pelo menos uma entrega.");
+  if (result.saved.length === 0) return failure("VALIDATION", "Dê uma nota ou escreva sobre pelo menos uma entrega.");
   return ok(result);
 }

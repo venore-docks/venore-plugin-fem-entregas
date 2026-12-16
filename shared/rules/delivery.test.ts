@@ -52,9 +52,9 @@ describe("qualidade", () => {
   });
 
   it("palavra da nota", () => {
-    expect(qualityWord(4)).toBe("Boa");
-    expect(qualityWord(3.9)).toBe("Regular");
-    expect(qualityWord(2.9)).toBe("Ruim");
+    expect(qualityWord(8)).toBe("Boa");
+    expect(qualityWord(7.9)).toBe("Regular");
+    expect(qualityWord(5.9)).toBe("Ruim");
   });
 });
 

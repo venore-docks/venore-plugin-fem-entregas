@@ -40,6 +40,6 @@ export async function answerSurvey(viewer: Viewer, token: string, input: unknown
     deliveries.map((delivery) => delivery.id),
   );
   if (!cleaned.success) return cleaned;
-  await saveAnswers({ surveyId: survey.id, respondent: viewer, rated: cleaned.data.rated, cleared: cleaned.data.cleared });
-  return ok({ saved: cleaned.data.rated.length });
+  await saveAnswers({ surveyId: survey.id, respondent: viewer, saved: cleaned.data.saved, cleared: cleaned.data.cleared });
+  return ok({ saved: cleaned.data.saved.length });
 }

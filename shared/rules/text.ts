@@ -10,10 +10,11 @@ export function cleanText(value: unknown, max: number): string {
   return value.replace(/\s+/g, " ").trim().slice(0, max);
 }
 
-/** Texto livre: mantém as quebras de linha, cortado em `max`. */
-export function cleanLongText(value: unknown, max: number): string {
+/** Texto livre: mantém as quebras de linha. Sem `max`, não corta nada. */
+export function cleanLongText(value: unknown, max?: number): string {
   if (typeof value !== "string") return "";
-  return value.replace(/\r\n?/g, "\n").trim().slice(0, max);
+  const text = value.replace(/\r\n?/g, "\n").trim();
+  return max === undefined ? text : text.slice(0, max);
 }
 
 export function plural(count: number, one: string, many: string): string {

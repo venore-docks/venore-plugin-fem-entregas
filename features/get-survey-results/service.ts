@@ -25,13 +25,14 @@ export async function getSurveyResults(token: string, canView: boolean): Promise
     respondents: new Set(answers.map((answer) => answer.respondentEmail)).size,
     items: deliveries.map((delivery) => {
       const own = answers.filter((answer) => answer.deliveryId === delivery.id);
-      const quality = qualityFrom(own.map((answer) => answer.score));
+      // Resposta só com texto entra nos comentários, não na média.
+      const quality = qualityFrom(own.flatMap((answer) => (answer.score === null ? [] : [answer.score])));
       return {
         deliveryId: delivery.id,
         title: delivery.title,
         groupName: delivery.groupName,
         average: quality?.average ?? null,
-        responses: own.length,
+        responses: quality?.responses ?? 0,
         comments: own.flatMap((answer) => (answer.comment ? [answer.comment] : [])),
       };
     }),
