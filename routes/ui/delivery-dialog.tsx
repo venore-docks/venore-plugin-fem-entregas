@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Plus, X } from "lucide-react";
-import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, Input, Textarea } from "@venore/plugin-sdk/ui";
+import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, Input, Textarea, cn } from "@venore/plugin-sdk/ui";
 import type { CheckStatus, DeliveryStatus, DeliveryView, Labels, TicketStatus } from "../../contracts/types";
 import { CHECKS, CHECK_LABEL, STATUSES, STATUS_LABEL } from "../../shared/rules/delivery";
 import { TICKET_LABEL, TICKET_STATUSES } from "../../shared/rules/ticket";
@@ -192,10 +192,10 @@ export function DeliveryDialog({ delivery, groupNames, labels }: { delivery?: De
                   maxLength={40}
                   inputMode="numeric"
                   placeholder="Número"
-                  className="min-w-0 flex-1"
+                  className="min-w-24 flex-1"
                   onChange={(event) => patchTicket(ticket.key, { number: event.target.value })}
                 />
-                <select aria-label={`Situação do ${labels.ticket.toLowerCase()} ${index + 1}`} className={`${FIELD} w-44 shrink-0`} value={ticket.status} onChange={(event) => patchTicket(ticket.key, { status: event.target.value as TicketStatus })}>
+                <select aria-label={`Situação do ${labels.ticket.toLowerCase()} ${index + 1}`} className={cn(FIELD, "w-44 shrink-0")} value={ticket.status} onChange={(event) => patchTicket(ticket.key, { status: event.target.value as TicketStatus })}>
                   {TICKET_STATUSES.map((value) => (
                     <option key={value} value={value}>
                       {TICKET_LABEL[value]}

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.1
+
+- Editar entrega: a caixa do número de cada protocolo voltou a ter largura para o número inteiro. A situação ao lado
+  tomava a linha toda (a largura fixa perdia para a do campo padrão), espremia o número e fazia a janela rolar para os
+  lados. A mesma correção vale para o papel na lista de acesso.
+
 ## 0.7.0
 
 - Painel mais leve: cada entrega ocupa duas ou três linhas (título; contrato, atraso e prazo; protocolos, começo da

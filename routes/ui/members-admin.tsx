@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@venore/plugin-sdk/ui";
+import { Button, cn } from "@venore/plugin-sdk/ui";
 import type { MemberRole, MemberView } from "../../contracts/types";
 import { MEMBER_ROLES, ROLE_HINT, ROLE_LABEL } from "../../shared/permissions";
 import { removeMemberAction, saveMemberAction } from "../actions";
@@ -16,7 +16,7 @@ const LIST_CLASS = "divide-y overflow-hidden rounded-lg border bg-card";
 
 function RoleSelect({ value, onChange, disabled, label }: { value: MemberRole; onChange: (role: MemberRole) => void; disabled?: boolean; label: string }) {
   return (
-    <select aria-label={label} className={`${FIELD} w-auto`} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value as MemberRole)}>
+    <select aria-label={label} className={cn(FIELD, "w-auto")} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value as MemberRole)}>
       {MEMBER_ROLES.map((role) => (
         <option key={role} value={role}>
           {ROLE_LABEL[role]}
