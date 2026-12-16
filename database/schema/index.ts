@@ -4,6 +4,17 @@ export const entregasSchema = pgSchema("entregas");
 
 // Pessoas são identificadas pelo E-MAIL (minúsculo), sem FK para auth.users: um plugin não lê o schema do core.
 
+// Quem acessa /entregas: a lista escolhida em /admin/entregas. Fora dela (e sem ser superadmin), ninguém vê o painel.
+// role: viewer (vê o painel e os resultados) | manager (também cadastra entregas, cria pesquisas e publica).
+export const members = entregasSchema.table("members", {
+  email: text("email").primaryKey(),
+  name: text("name").notNull(),
+  role: text("role").notNull().default("viewer"),
+  addedByEmail: text("added_by_email").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 // Uma entrega esperada do fornecedor. Situação: delivered | in_progress | not_delivered | unconfirmed | not_applicable.
 // O atraso NÃO é gravado: sai de due_date, delivered_on e do dia de hoje (shared/rules/delivery.ts).
 export const deliveries = entregasSchema.table(

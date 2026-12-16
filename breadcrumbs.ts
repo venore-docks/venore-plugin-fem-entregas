@@ -3,6 +3,7 @@ import { dynamicBreadcrumbSegment, staticBreadcrumbSegment } from "@venore/plugi
 
 // Trilha das telas do plugin.
 export const entregasBreadcrumbSegments: BreadcrumbSegmentDefinition[] = [
+  staticBreadcrumbSegment({ key: "entregas.admin", segments: ["admin", "entregas"], label: "Entregas" }),
   staticBreadcrumbSegment({ key: "entregas.home", segments: ["entregas"], label: "Entregas" }),
   staticBreadcrumbSegment({ key: "entregas.surveys", segments: ["entregas", "pesquisas"], label: "Pesquisas" }),
   staticBreadcrumbSegment({ key: "entregas.survey.base", segments: ["entregas", "pesquisa"], label: "Pesquisa" }),

@@ -7,8 +7,11 @@ Plugin do Venore Docks (`@venore/plugin-fem-entregas`, chave `entregas`). Valem 
   fornecedor ficam só no banco. Exemplos em testes e README são genéricos.
 - Camadas: `routes/actions.ts` -> `features/<caso>/handler.ts` (autoriza e valida o formato) -> `service.ts` (regra)
   -> `shared/store.ts` (único ponto de acesso ao banco). Regras puras em `shared/rules/` (com testes ao lado).
-- Autorização só no servidor (`shared/access.ts`). Painel: `entregas.ver` ou `entregas.gerenciar`. Responder a uma
-  pesquisa: qualquer pessoa logada com o link. Resultado: permissão, ou link depois de publicado.
+- Autorização só no servidor (`shared/access.ts`). Painel: lista de acesso (tabela `members`, papéis viewer/manager)
+  ou superadmin; nunca RBAC nem menu. `/admin/entregas` (permissão `entregas.configurar`) mantém a lista. Responder a
+  uma pesquisa: qualquer pessoa logada com o link. Resultado: lista, ou link depois de publicado.
+- Seletor de pessoas: `routes/ui/person-picker.tsx`, cópia do mesmo componente do Patrimônio (o SDK não tem um
+  compartilhado). Mantenha os dois iguais.
 - O atraso nunca é gravado: `timingOf` em `shared/rules/delivery.ts` calcula na leitura.
 - Comentários da pesquisa saem no resultado sem o nome de quem escreveu.
 - Migrations só com `scripts\db-generate.ps1`; nunca editar `migrations/meta/_journal.json`.

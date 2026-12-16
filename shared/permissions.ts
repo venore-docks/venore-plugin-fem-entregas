@@ -1,18 +1,31 @@
-import type { Capabilities } from "../contracts/types";
+import type { Capabilities, MemberRole } from "../contracts/types";
 
-// Permissões do plugin (declaradas no manifest.ts). Puro: servidor e navegador. Responder a uma pesquisa não pede
-// permissão: basta estar logado e ter o link.
+// Puro: servidor e navegador. A única permissão do RBAC é a de /admin/entregas (escolher quem acessa). O acesso ao
+// painel vem da lista de acesso do plugin, não do RBAC: só quem está nela (ou é superadmin) vê /entregas.
 export const ENTREGAS_PERMISSIONS = {
-  view: "entregas.ver",
-  manage: "entregas.gerenciar",
+  configure: "entregas.configurar",
 } as const;
 
 export type EntregasPermission = (typeof ENTREGAS_PERMISSIONS)[keyof typeof ENTREGAS_PERMISSIONS];
 
-/** Quem abre o painel: quem vê ou quem gerencia. */
-export const PANEL_PERMISSIONS: readonly EntregasPermission[] = [ENTREGAS_PERMISSIONS.view, ENTREGAS_PERMISSIONS.manage];
+export const MEMBER_ROLES: readonly MemberRole[] = ["viewer", "manager"];
 
-export function capabilitiesFrom(can: (permission: EntregasPermission) => boolean): Capabilities {
-  const manage = can(ENTREGAS_PERMISSIONS.manage);
-  return { view: manage || can(ENTREGAS_PERMISSIONS.view), manage };
+export const ROLE_LABEL: Record<MemberRole, string> = {
+  viewer: "Consulta",
+  manager: "Gerencia",
+};
+
+export const ROLE_HINT: Record<MemberRole, string> = {
+  viewer: "Vê o painel e os resultados das pesquisas.",
+  manager: "Também cadastra e atualiza entregas, cria pesquisas e publica resultados.",
+};
+
+export function isMemberRole(value: unknown): value is MemberRole {
+  return typeof value === "string" && (MEMBER_ROLES as readonly string[]).includes(value);
+}
+
+/** O que a pessoa faz no painel: superadmin tudo; quem está na lista, conforme o papel; o resto, nada. */
+export function capabilitiesFor(role: MemberRole | null, superadmin: boolean): Capabilities {
+  if (superadmin) return { view: true, manage: true };
+  return { view: role !== null, manage: role === "manager" };
 }

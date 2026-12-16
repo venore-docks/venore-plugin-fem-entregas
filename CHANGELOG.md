@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0
+
+- Acesso ao painel pela lista de `/admin/entregas` (papéis Consulta e Gerencia), conferida no servidor em toda tela e
+  ação. Sai a dependência de permissão do RBAC para ver o painel.
+- Permissões `entregas.ver` e `entregas.gerenciar` substituídas por `entregas.configurar` (só para `/admin/entregas`).
+- Item "Entregas" no menu do admin, grupo Plugins.
+- Seletor de pessoas igual ao das outras telas do portal.
+
 ## 0.1.0
 
 - Painel de entregas por grupo: previsão em contrato, situação, prazo, atraso calculado e nota de qualidade.

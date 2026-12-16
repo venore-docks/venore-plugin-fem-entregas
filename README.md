@@ -7,10 +7,11 @@ Acompanha o que um fornecedor se comprometeu a entregar: o que está **previsto 
 
 | Endereço | O que é | Quem abre |
 |---|---|---|
-| `/entregas` | Painel: resumo, filtros e as entregas por grupo, com prazo, atraso e nota | `entregas.ver` ou `entregas.gerenciar` |
+| `/admin/entregas` | Quem acessa o painel, e com que papel | permissão `entregas.configurar` (ou superadmin) |
+| `/entregas` | Painel: resumo, filtros e as entregas por grupo, com prazo, atraso e nota | quem está na lista de acesso (ou superadmin) |
 | `/entregas/pesquisas` | Lista das pesquisas de qualidade | idem |
 | `/entregas/pesquisa/<código>` | O link que vai para quem responde | qualquer pessoa logada no portal |
-| `/entregas/pesquisa/<código>/resultado` | Notas e comentários da pesquisa | quem tem permissão; depois de publicado, quem tem o link |
+| `/entregas/pesquisa/<código>/resultado` | Notas e comentários da pesquisa | quem está na lista; depois de publicado, quem tem o link |
 
 ## Como funciona
 
@@ -23,12 +24,18 @@ Acompanha o que um fornecedor se comprometeu a entregar: o que está **previsto 
   acesso ao painel vê sempre; ao **publicar**, quem tem o link da pesquisa também vê. A nota de cada entrega no painel
   é a média de todas as respostas que ela recebeu.
 
-## Permissões
+## Acesso
 
-| Chave | Permite |
+O painel não usa permissão do RBAC para decidir quem vê: quem decide é a **lista de acesso** em `/admin/entregas`,
+conferida no servidor em toda página e toda ação (esconder o menu não protege nada). Cada pessoa da lista tem um papel:
+
+| Papel | Faz |
 |---|---|
-| `entregas.ver` | Ver o painel e os resultados |
-| `entregas.gerenciar` | Cadastrar e atualizar entregas, importar a lista, criar pesquisas, publicar resultados |
+| Consulta | Vê o painel e os resultados das pesquisas |
+| Gerencia | Também cadastra e atualiza entregas, importa a lista, cria pesquisas e publica resultados |
+
+A única permissão do plugin é `entregas.configurar`: abre `/admin/entregas` para escolher quem entra na lista. As
+pessoas são escolhidas pelo mesmo seletor das outras telas do portal (contas aprovadas, por nome ou e-mail).
 
 ## Dados
 

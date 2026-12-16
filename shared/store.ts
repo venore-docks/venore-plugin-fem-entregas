@@ -1,8 +1,8 @@
 import "server-only";
 import { and, asc, avg, count, countDistinct, desc, eq, inArray, max } from "drizzle-orm";
 import { db } from "@venore/plugin-sdk";
-import { answers, deliveries, surveyItems, surveys } from "../database/schema";
-import type { Viewer } from "../contracts/types";
+import { answers, deliveries, members, surveyItems, surveys } from "../database/schema";
+import type { MemberRole, Viewer } from "../contracts/types";
 import type { DeliveryValues } from "./rules/delivery";
 
 // Único ponto de acesso ao banco do plugin (schema `entregas`). Sem regra de negócio: quem decide é o service.
@@ -10,6 +10,31 @@ import type { DeliveryValues } from "./rules/delivery";
 export type DeliveryRow = typeof deliveries.$inferSelect;
 export type SurveyRow = typeof surveys.$inferSelect;
 export type AnswerRow = typeof answers.$inferSelect;
+export type MemberRow = typeof members.$inferSelect;
+
+// ---- lista de acesso
+
+export async function findMember(email: string): Promise<MemberRow | null> {
+  const [row] = await db.select().from(members).where(eq(members.email, email)).limit(1);
+  return row ?? null;
+}
+
+export async function listMembers(): Promise<MemberRow[]> {
+  return db.select().from(members).orderBy(asc(members.name));
+}
+
+/** Inclui a pessoa ou troca o papel dela. */
+export async function upsertMember(input: { email: string; name: string; role: MemberRole; addedBy: Viewer }): Promise<void> {
+  const now = new Date();
+  await db
+    .insert(members)
+    .values({ email: input.email, name: input.name, role: input.role, addedByEmail: input.addedBy.email, createdAt: now, updatedAt: now })
+    .onConflictDoUpdate({ target: members.email, set: { name: input.name, role: input.role, updatedAt: now } });
+}
+
+export async function deleteMember(email: string): Promise<void> {
+  await db.delete(members).where(eq(members.email, email));
+}
 
 // ---- entregas
 

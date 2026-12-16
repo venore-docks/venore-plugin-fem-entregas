@@ -9,6 +9,13 @@ export type Capabilities = {
   manage: boolean;
 };
 
+/** Papel de quem está na lista de acesso (escolhida em /admin/entregas). */
+export type MemberRole = "viewer" | "manager";
+
+export type Person = { email: string; name: string };
+
+export type MemberView = Person & { role: MemberRole; addedAt: string };
+
 export type DeliveryStatus = "delivered" | "in_progress" | "not_delivered" | "unconfirmed" | "not_applicable";
 
 /** Como a entrega está em relação ao prazo. Calculado na leitura, nunca gravado. */

@@ -39,7 +39,7 @@ function Problem({ message }: { message: string }) {
   return <p className={EMPTY_CLASS}>{message}</p>;
 }
 
-const NO_ACCESS = "Você não tem permissão para ver o painel de entregas. Peça o acesso a quem administra o portal.";
+const NO_ACCESS = "Você não está na lista de quem acessa o painel de entregas. Peça a inclusão a quem administra o portal.";
 
 // ---- painel
 

@@ -1,11 +1,13 @@
 "use server";
 
 import { isPluginActive, type OperationResult } from "@venore/plugin-sdk";
-import type { AnswerInput, SaveDeliveryInput } from "../contracts/types";
+import type { AnswerInput, MemberRole, SaveDeliveryInput } from "../contracts/types";
 import { answerSurveyHandler } from "../features/answer-survey/handler";
 import { importDeliveriesHandler } from "../features/import-deliveries/handler";
+import { removeMemberHandler, saveMemberHandler } from "../features/manage-members/handler";
 import { createSurveyHandler, removeSurveyHandler, setSurveyOpenHandler, setSurveyPublishedHandler } from "../features/manage-surveys/handler";
 import { removeDeliveryHandler, saveDeliveryHandler } from "../features/save-delivery/handler";
+import { searchPeopleHandler } from "../features/search-people/handler";
 
 // Ações do servidor. Cada uma só confere se o plugin está ativo e chama um handler: quem valida e autoriza é ele.
 
@@ -47,4 +49,16 @@ export async function removeSurveyAction(input: { id: string }) {
 
 export async function answerSurveyAction(input: { token: string; answers: AnswerInput[] }) {
   return run(() => answerSurveyHandler(input));
+}
+
+export async function searchPeopleAction(input: { query: string }) {
+  return run(() => searchPeopleHandler(input));
+}
+
+export async function saveMemberAction(input: { email: string; role: MemberRole }) {
+  return run(() => saveMemberHandler(input));
+}
+
+export async function removeMemberAction(input: { email: string }) {
+  return run(() => removeMemberHandler(input));
 }
