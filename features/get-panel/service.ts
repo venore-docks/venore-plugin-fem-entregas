@@ -7,9 +7,9 @@ import { isCheck, isDivergent, isStatus, summarize, timingOf } from "../../share
 import { tallyAnswers } from "../../shared/rules/tally";
 import { isTicketStatus, toTicketViews } from "../../shared/rules/ticket";
 import { readSettings } from "../../shared/settings";
-import { listDeliveries, listTallyRows, listTickets, type DeliveryRow } from "../../shared/store";
+import { listDeliveries, listOwnSurveys, listTallyRows, listTickets, type DeliveryRow } from "../../shared/store";
 
-export function toView(row: DeliveryRow, today: string, tally: SurveyTally | null, tickets: TicketView[]): DeliveryView {
+export function toView(row: DeliveryRow, today: string, tally: SurveyTally | null, tickets: TicketView[], ownSurvey: DeliveryView["ownSurvey"] = null): DeliveryView {
   const status: DeliveryStatus = isStatus(row.status) ? row.status : "not_reported";
   const check: CheckStatus = isCheck(row.checkStatus) ? row.checkStatus : "unvalidated";
   return {
@@ -31,12 +31,14 @@ export function toView(row: DeliveryRow, today: string, tally: SurveyTally | nul
     tickets,
     quality: tally && tally.average !== null ? { average: tally.average, responses: tally.scores } : null,
     tally,
+    ownSurvey,
   };
 }
 
 /** O painel: todas as entregas por grupo (na ordem em que cada grupo aparece), com prazo, protocolos e o totalizador da pesquisa. */
 export async function getPanel(): Promise<OperationResult<PanelData>> {
-  const [rows, tallyRows, ticketRows, settings] = await Promise.all([listDeliveries(), listTallyRows(), listTickets(), readSettings()]);
+  const [rows, tallyRows, ticketRows, settings, own] = await Promise.all([listDeliveries(), listTallyRows(), listTickets(), readSettings(), listOwnSurveys()]);
+  const ownByDelivery = new Map(own.map((survey) => [survey.deliveryId, { token: survey.token, open: survey.open }]));
   const tallies = tallyAnswers(tallyRows);
   const ticketsByDelivery = new Map<string, Ticket[]>();
   for (const ticket of ticketRows) {
@@ -45,7 +47,7 @@ export async function getPanel(): Promise<OperationResult<PanelData>> {
     ticketsByDelivery.set(ticket.deliveryId, list);
   }
   const today = todayIso();
-  const views = rows.map((row) => toView(row, today, tallies.get(row.id) ?? null, toTicketViews(ticketsByDelivery.get(row.id) ?? [], settings.ticketUrl)));
+  const views = rows.map((row) => toView(row, today, tallies.get(row.id) ?? null, toTicketViews(ticketsByDelivery.get(row.id) ?? [], settings.ticketUrl), ownByDelivery.get(row.id) ?? null));
 
   const groups: PanelData["groups"] = [];
   for (const view of views) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanAnswers, scoreLabel } from "./survey";
+import { cleanAnswers, planOwnSurvey, scoreLabel } from "./survey";
 
 const ALLOWED = ["a", "b", "c", "d"];
 
@@ -53,5 +53,30 @@ describe("cleanAnswers", () => {
 describe("scoreLabel", () => {
   it("dá nome às faixas da escala de 10", () => {
     expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(scoreLabel)).toEqual(["Péssima", "Péssima", "Ruim", "Ruim", "Regular", "Regular", "Boa", "Boa", "Ótima", "Ótima"]);
+  });
+});
+
+describe("planOwnSurvey", () => {
+  const confirm = { was: false, now: true };
+  const undo = { was: true, now: false };
+  const same = { was: true, now: true };
+
+  it("nasce quando a entrega está confirmada e ainda não tem pesquisa; sem confirmação, nada", () => {
+    expect(planOwnSurvey(null, confirm, "T")).toEqual({ kind: "create" });
+    expect(planOwnSurvey(null, same, "T")).toEqual({ kind: "create" });
+    expect(planOwnSurvey(null, { was: false, now: false }, "T")).toEqual({ kind: "none" });
+  });
+
+  it("fecha quando a confirmação é desfeita e reabre quando volta", () => {
+    expect(planOwnSurvey({ open: true, title: "T" }, undo, "T")).toEqual({ kind: "update", open: false });
+    expect(planOwnSurvey({ open: false, title: "T" }, confirm, "T")).toEqual({ kind: "update", open: true });
+  });
+
+  it("encerrada à mão continua encerrada se a confirmação não mudou", () => {
+    expect(planOwnSurvey({ open: false, title: "T" }, same, "T")).toEqual({ kind: "none" });
+  });
+
+  it("acompanha o nome da entrega", () => {
+    expect(planOwnSurvey({ open: true, title: "Antigo" }, same, "Novo")).toEqual({ kind: "update", title: "Novo" });
   });
 });

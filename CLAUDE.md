@@ -19,6 +19,9 @@ Plugin do Venore Docks (`@venore/plugin-fem-entregas`, chave `entregas`). Valem 
 - Nomes das colunas, de um protocolo e o endereço dos protocolos ficam na tabela `settings` (`shared/settings.ts`),
   nunca no código: o nome do fornecedor e o endereço do sistema dele são dados.
 - Protocolos (`tickets`): digitados à mão hoje; uma integração futura grava na mesma tabela (chave entrega + número).
+- Pesquisa própria de cada entrega (`surveys.delivery_id`): `shared/own-survey.ts` cria ao confirmar e só mexe na
+  abertura quando a confirmação MUDA (quem encerrou à mão não vê reabrir). Não se apaga; some com a entrega.
+- Responder exige login (`getAccess` no handler e `enter` na página); nunca abrir pesquisa para anônimo.
 - Comentários da pesquisa saem no resultado sem o nome de quem escreveu.
 - Migrations só com `scripts\db-generate.ps1`; nunca editar `migrations/meta/_journal.json`.
 - Identificadores em inglês; comentários e textos de tela em português.

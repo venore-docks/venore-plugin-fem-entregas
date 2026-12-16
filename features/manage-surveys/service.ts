@@ -35,6 +35,7 @@ export async function listSurveysData(): Promise<OperationResult<SurveysData>> {
       itemCount: row.itemCount,
       respondents: row.respondents,
       createdAt: row.createdAt.toISOString(),
+      own: row.deliveryId !== null,
     })),
     candidates,
   });
@@ -69,7 +70,10 @@ export async function setSurveyPublished(id: string, published: boolean): Promis
 
 /** Apaga a pesquisa e as respostas dela (as notas saem do painel). Não tem volta. */
 export async function removeSurvey(id: string): Promise<OperationResult<{ id: string }>> {
-  if (!(await findSurvey(id))) return NOT_FOUND;
+  const survey = await findSurvey(id);
+  if (!survey) return NOT_FOUND;
+  // A pesquisa própria de uma entrega some só com a entrega; para parar de receber respostas, encerre.
+  if (survey.deliveryId) return failure("VALIDATION", "Esta é a pesquisa própria de uma entrega e não pode ser apagada. Encerre-a para parar de receber respostas.");
   await deleteSurvey(id);
   return ok({ id });
 }

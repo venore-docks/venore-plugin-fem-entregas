@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, countDistinct, desc, eq, inArray, max } from "drizzle-orm";
+import { and, asc, count, countDistinct, desc, eq, inArray, isNotNull, max } from "drizzle-orm";
 import { db } from "@venore/plugin-sdk";
 import { answers, deliveries, members, settings, surveyItems, surveys, tickets } from "../database/schema";
 import type { MemberRole, Ticket, Viewer } from "../contracts/types";
@@ -108,17 +108,17 @@ function withoutTickets<T extends { tickets: unknown }>(entry: T): Omit<T, "tick
 }
 
 /** Vários de uma vez (importação), na ordem recebida, depois dos que já existem. Tudo ou nada. */
-export async function insertDeliveries(list: readonly (DeliveryRecord & { tickets: readonly Ticket[] })[]): Promise<number> {
-  if (list.length === 0) return 0;
+export async function insertDeliveries(list: readonly (DeliveryRecord & { tickets: readonly Ticket[] })[]): Promise<DeliveryRow[]> {
+  if (list.length === 0) return [];
   const start = await nextPosition();
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     const rows = await tx
       .insert(deliveries)
       .values(list.map((entry, index) => ({ ...withoutTickets(entry), position: start + index * 10 })))
-      .returning({ id: deliveries.id });
+      .returning();
     for (const [index, row] of rows.entries()) await replaceTickets(tx, row.id, list[index].tickets);
+    return rows;
   });
-  return list.length;
 }
 
 /** Atualiza a entrega; `list` = a lista completa de protocolos (undefined mantém a gravada). */
@@ -172,22 +172,39 @@ export async function findSurveyByToken(token: string): Promise<SurveyRow | null
   return row ?? null;
 }
 
-export async function insertSurvey(input: { token: string; title: string; createdBy: Viewer; deliveryIds: readonly string[] }): Promise<SurveyRow> {
+/** `ownerId` = a entrega dona da pesquisa (pesquisa própria); sem ele, pesquisa de área. */
+export async function insertSurvey(input: { token: string; title: string; createdBy: Viewer; deliveryIds: readonly string[]; ownerId?: string }): Promise<SurveyRow> {
   return db.transaction(async (tx) => {
     const [row] = await tx
       .insert(surveys)
-      .values({ token: input.token, title: input.title, createdByEmail: input.createdBy.email, createdByName: input.createdBy.name })
+      .values({ token: input.token, title: input.title, createdByEmail: input.createdBy.email, createdByName: input.createdBy.name, deliveryId: input.ownerId ?? null })
       .returning();
     await tx.insert(surveyItems).values(input.deliveryIds.map((deliveryId) => ({ surveyId: row.id, deliveryId })));
     return row;
   });
 }
 
-export async function updateSurvey(id: string, patch: { open?: boolean; publishedAt?: Date | null }): Promise<void> {
+export async function updateSurvey(id: string, patch: { open?: boolean; publishedAt?: Date | null; title?: string }): Promise<void> {
   await db
     .update(surveys)
-    .set({ ...(patch.open !== undefined ? { open: patch.open } : {}), ...(patch.publishedAt !== undefined ? { publishedAt: patch.publishedAt } : {}) })
+    .set({
+      ...(patch.open !== undefined ? { open: patch.open } : {}),
+      ...(patch.publishedAt !== undefined ? { publishedAt: patch.publishedAt } : {}),
+      ...(patch.title !== undefined ? { title: patch.title } : {}),
+    })
     .where(eq(surveys.id, id));
+}
+
+/** A pesquisa própria de uma entrega, se já existe. */
+export async function findOwnSurvey(deliveryId: string): Promise<SurveyRow | null> {
+  const [row] = await db.select().from(surveys).where(eq(surveys.deliveryId, deliveryId)).limit(1);
+  return row ?? null;
+}
+
+/** As pesquisas próprias de todas as entregas (para o link na linha do painel). */
+export async function listOwnSurveys(): Promise<{ deliveryId: string; token: string; open: boolean }[]> {
+  const rows = await db.select({ deliveryId: surveys.deliveryId, token: surveys.token, open: surveys.open }).from(surveys).where(isNotNull(surveys.deliveryId));
+  return rows.flatMap((row) => (row.deliveryId ? [{ deliveryId: row.deliveryId, token: row.token, open: row.open }] : []));
 }
 
 /** Apaga a pesquisa e as respostas dela (FK com cascade). */

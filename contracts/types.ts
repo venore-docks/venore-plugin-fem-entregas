@@ -87,6 +87,8 @@ export type DeliveryView = {
   tickets: TicketView[];
   quality: Quality;
   tally: SurveyTally | null;
+  /** A pesquisa própria da entrega (nasce quando a instituição confirma). */
+  ownSurvey: { token: string; open: boolean } | null;
 };
 
 export type PanelSummary = {
@@ -145,6 +147,8 @@ export type SurveySummary = {
   itemCount: number;
   respondents: number;
   createdAt: string;
+  /** Pesquisa própria de uma entrega (criada sozinha); false = pesquisa de área, criada à mão. */
+  own: boolean;
 };
 
 export type SurveysData = {
@@ -175,6 +179,8 @@ export type SurveyResults = {
   title: string;
   open: boolean;
   published: boolean;
+  /** Pesquisa própria de uma entrega: não se apaga, só se encerra. */
+  own: boolean;
   respondents: number;
   items: SurveyResultItem[];
 };

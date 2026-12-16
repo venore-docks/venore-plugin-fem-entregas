@@ -2,6 +2,7 @@ import "server-only";
 import type { OperationResult } from "@venore/plugin-sdk";
 import type { SaveDeliveryInput, Viewer } from "../../contracts/types";
 import { todayIso } from "../../shared/dates";
+import { syncOwnSurvey } from "../../shared/own-survey";
 import { failure, ok } from "../../shared/results";
 import { cleanDelivery, type DeliveryValues } from "../../shared/rules/delivery";
 import { cleanTickets } from "../../shared/rules/ticket";
@@ -26,13 +27,16 @@ export async function saveDelivery(viewer: Viewer, input: SaveDeliveryInput): Pr
   const tickets = cleanTickets(input.tickets);
   if (!tickets.success) return tickets;
   const today = todayIso();
+  // Depois de gravar, a pesquisa própria acompanha a situação da instituição (nasce ao confirmar).
   if (!input.id) {
     const row = await insertDelivery(withChecker(cleaned.data, null, viewer, today), tickets.data);
+    await syncOwnSurvey(row, null, viewer);
     return ok({ id: row.id });
   }
   const previous = await findDelivery(input.id);
   if (!previous) return NOT_FOUND;
   await updateDelivery(input.id, withChecker(cleaned.data, previous, viewer, today), input.tickets === undefined ? undefined : tickets.data);
+  await syncOwnSurvey({ id: input.id, title: cleaned.data.title, checkStatus: cleaned.data.checkStatus }, previous.checkStatus, viewer);
   return ok({ id: input.id });
 }
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0
+
+- Pesquisa automática por entrega: quando a situação da instituição vira "Confirmada" ou "Com ressalvas", a entrega
+  ganha a sua pesquisa (um link próprio), com "Copiar link da pesquisa" na linha do painel. Se a confirmação for
+  desfeita, a pesquisa encerra; se voltar, reabre. A pesquisa própria não se apaga, só encerra.
+- A lista de pesquisas separa "Por entrega" (automáticas) de "Por área" (criadas à mão).
+- Responder continua exigindo login: o link abre a tela de entrada para quem não está logado.
+
 ## 0.5.0
 
 - Duas situações por entrega: a do **fornecedor** (o que ele diz: entregue, em andamento, não iniciado, não informado,

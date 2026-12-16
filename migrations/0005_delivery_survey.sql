@@ -1,0 +1,3 @@
+ALTER TABLE "entregas"."surveys" ADD COLUMN "delivery_id" text;--> statement-breakpoint
+ALTER TABLE "entregas"."surveys" ADD CONSTRAINT "surveys_delivery_id_deliveries_id_fk" FOREIGN KEY ("delivery_id") REFERENCES "entregas"."deliveries"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE UNIQUE INDEX "surveys_delivery_key" ON "entregas"."surveys" USING btree ("delivery_id");

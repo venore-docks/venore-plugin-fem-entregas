@@ -4,7 +4,7 @@ import { ChevronRight } from "lucide-react";
 import { isPluginActive } from "@venore/plugin-sdk";
 import { getCurrentUser } from "@venore/plugin-sdk/auth";
 import { Button, cn } from "@venore/plugin-sdk/ui";
-import type { DeliveryView, Labels, PanelData, PanelFilter } from "../../contracts/types";
+import type { DeliveryView, Labels, PanelData, PanelFilter, SurveySummary } from "../../contracts/types";
 import { getSurveyFormHandler } from "../../features/answer-survey/handler";
 import { getPanelHandler } from "../../features/get-panel/handler";
 import { getSurveyResultsHandler } from "../../features/get-survey-results/handler";
@@ -18,6 +18,7 @@ import { FILTERS, isAccepted, matchesFilter, needsAttention, parseFilter, qualit
 import { formatScore, plural } from "../../shared/rules/text";
 import { CopyLink } from "../ui/copy-link";
 import { DeliveryDialog } from "../ui/delivery-dialog";
+import { CopyLinkButton } from "../ui/copy-link-button";
 import { EditModeSwitch } from "../ui/edit-mode-switch";
 import { ExpandToggle, ExpandableRow } from "../ui/expandable-row";
 import { ImportDialog } from "../ui/import-dialog";
@@ -120,9 +121,33 @@ function CellLabel({ children }: { children: React.ReactNode }) {
   return <span className="mb-1 block text-xs text-muted-foreground sm:sr-only">{children}</span>;
 }
 
-function TallyCell({ delivery }: { delivery: DeliveryView }) {
+function OwnSurveyLink({ delivery, origin }: { delivery: DeliveryView; origin: string }) {
+  const own = delivery.ownSurvey;
+  if (!own) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      {own.open ? (
+        <CopyLinkButton url={`${origin}${surveyHref(own.token)}`} label={`Pesquisa de ${delivery.title}`} />
+      ) : (
+        <span className="text-xs text-muted-foreground">Pesquisa encerrada</span>
+      )}
+      <Link href={resultsHref(own.token)} className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground">
+        Resultado
+      </Link>
+    </div>
+  );
+}
+
+function TallyCell({ delivery, origin }: { delivery: DeliveryView; origin: string }) {
   const { tally } = delivery;
-  if (!tally) return <span className="text-xs text-muted-foreground">{isAccepted(delivery.check) ? "Sem avaliação" : "—"}</span>;
+  if (!tally) {
+    return (
+      <div className="space-y-1">
+        <p className="text-xs text-muted-foreground">{delivery.ownSurvey ? "Ninguém respondeu ainda" : isAccepted(delivery.check) ? "Sem avaliação" : "—"}</p>
+        <OwnSurveyLink delivery={delivery} origin={origin} />
+      </div>
+    );
+  }
   return (
     <div className="space-y-1">
       <div className="flex items-end justify-between gap-3">
@@ -138,11 +163,12 @@ function TallyCell({ delivery }: { delivery: DeliveryView }) {
         {tally.scores > 0 && <ScoreSparkline distribution={tally.distribution} />}
       </div>
       <ExpandToggle label="Ver pesquisa" openLabel="Fechar pesquisa" />
+      <OwnSurveyLink delivery={delivery} origin={origin} />
     </div>
   );
 }
 
-function DeliveryRow({ delivery, editing, data }: { delivery: DeliveryView; editing: boolean; data: PanelData }) {
+function DeliveryRow({ delivery, editing, data, origin }: { delivery: DeliveryView; editing: boolean; data: PanelData; origin: string }) {
   const { labels } = data;
   const timing = timingText(delivery.timing);
   const due = delivery.dueDate ? `Prazo ${formatDay(delivery.dueDate)}` : null;
@@ -185,7 +211,7 @@ function DeliveryRow({ delivery, editing, data }: { delivery: DeliveryView; edit
       </div>
       <div>
         <CellLabel>Pesquisa</CellLabel>
-        <TallyCell delivery={delivery} />
+        <TallyCell delivery={delivery} origin={origin} />
       </div>
       {editing && (
         <div className="sm:text-right">
@@ -227,6 +253,7 @@ export async function HomePage({ searchParams }: { searchParams: Promise<{ filtr
   const all = data ? data.groups.flatMap((group) => group.deliveries) : [];
   const groups = data ? data.groups.map((group) => ({ ...group, shown: group.deliveries.filter((delivery) => matchesFilter(delivery, filter)) })).filter((group) => group.shown.length > 0) : [];
   const labels = data?.labels;
+  const origin = await getSiteOrigin();
 
   return (
     <Frame
@@ -277,7 +304,7 @@ export async function HomePage({ searchParams }: { searchParams: Promise<{ filtr
                   <ListHead labels={labels} editing={editing} />
                   <ul className="divide-y">
                     {group.shown.map((delivery) => (
-                      <DeliveryRow key={delivery.id} delivery={delivery} editing={editing} data={data} />
+                      <DeliveryRow key={delivery.id} delivery={delivery} editing={editing} data={data} origin={origin} />
                     ))}
                   </ul>
                 </div>
@@ -310,7 +337,7 @@ export async function SurveysPage() {
   return (
     <Frame
       title="Pesquisas de qualidade"
-      subtitle="Cada pesquisa é um link com as entregas de uma área. O gestor responde sozinho ou repassa o link para a equipe; cada pessoa responde uma vez, com a conta do portal."
+      subtitle="Cada pesquisa é um link. Toda entrega confirmada pela instituição ganha a sua sozinha; dá também para juntar várias entregas de uma área numa pesquisa só. Só responde quem entra com a conta do portal; cada pessoa responde uma vez e pode ajustar."
       back={back}
       actions={
         capabilities.manage && (
@@ -323,29 +350,43 @@ export async function SurveysPage() {
     >
       {!result.success && <Problem message={result.error.message} />}
       {data && data.surveys.length === 0 && (
-        <Problem message={data.candidates.length === 0 ? "Ainda não há entregas confirmadas para avaliar. Só o que a instituição confirmou (com ou sem ressalvas) entra numa pesquisa." : "Nenhuma pesquisa criada ainda."} />
+        <Problem message={data.candidates.length === 0 ? "Nenhuma pesquisa ainda. Quando a instituição confirmar uma entrega (com ou sem ressalvas), a pesquisa dela aparece aqui sozinha." : "Nenhuma pesquisa criada ainda."} />
       )}
       {data && data.surveys.length > 0 && (
-        <ul className={LIST_CLASS}>
-          {data.surveys.map((survey) => (
-            <li key={survey.id}>
-              <Link href={resultsHref(survey.token)} className={ROW_LINK_CLASS}>
-                <span className="min-w-0 flex-1 space-y-0.5">
-                  <span className="block truncate text-sm font-medium text-foreground">{survey.title}</span>
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {plural(survey.itemCount, "entrega", "entregas")} · {survey.respondents === 0 ? "ninguém respondeu ainda" : plural(survey.respondents, "pessoa respondeu", "pessoas responderam")} · criada em{" "}
-                    {formatDay(todayIso(new Date(survey.createdAt)))}
-                  </span>
-                </span>
-                {survey.published && <DotBadge tone="success">Resultado publicado</DotBadge>}
-                <DotBadge tone={survey.open ? "warning" : "muted"}>{survey.open ? "Aberta" : "Encerrada"}</DotBadge>
-                <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <>
+          <SurveyList title="Por entrega" hint="Criadas sozinhas quando a instituição confirma a entrega (com ou sem ressalvas). Uma por entrega." surveys={data.surveys.filter((survey) => survey.own)} />
+          <SurveyList title="Por área" hint="Criadas à mão, com várias entregas de uma área." surveys={data.surveys.filter((survey) => !survey.own)} />
+        </>
       )}
     </Frame>
+  );
+}
+
+function SurveyList({ title, hint, surveys }: { title: string; hint: string; surveys: SurveySummary[] }) {
+  if (surveys.length === 0) return null;
+  return (
+    <section className="space-y-3">
+      <SectionTitle aside={plural(surveys.length, "pesquisa", "pesquisas")}>{title}</SectionTitle>
+      <p className="text-sm text-muted-foreground">{hint}</p>
+      <ul className={LIST_CLASS}>
+        {surveys.map((survey) => (
+          <li key={survey.id}>
+            <Link href={resultsHref(survey.token)} className={ROW_LINK_CLASS}>
+              <span className="min-w-0 flex-1 space-y-0.5">
+                <span className="block truncate text-sm font-medium text-foreground">{survey.title}</span>
+                <span className="block truncate text-xs text-muted-foreground">
+                  {survey.own ? "" : `${plural(survey.itemCount, "entrega", "entregas")} · `}
+                  {survey.respondents === 0 ? "ninguém respondeu ainda" : plural(survey.respondents, "pessoa respondeu", "pessoas responderam")} · criada em {formatDay(todayIso(new Date(survey.createdAt)))}
+                </span>
+              </span>
+              {survey.published && <DotBadge tone="success">Resultado publicado</DotBadge>}
+              <DotBadge tone={survey.open ? "warning" : "muted"}>{survey.open ? "Aberta" : "Encerrada"}</DotBadge>
+              <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -432,7 +473,7 @@ export async function SurveyResultsPage({ params }: { params: Promise<{ token: s
           <SectionTitle>Link para responder</SectionTitle>
           <p className="text-sm text-muted-foreground">Envie ao gestor da área. Ele responde sozinho ou repassa para a equipe; quem abrir precisa entrar com a conta do portal.</p>
           <CopyLink url={url} />
-          {editing && <SurveyControls surveyId={data.id} open={data.open} published={data.published} />}
+          {editing && <SurveyControls surveyId={data.id} open={data.open} published={data.published} own={data.own} />}
         </section>
       )}
 

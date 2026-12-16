@@ -22,6 +22,7 @@ export async function getSurveyResults(token: string, canView: boolean): Promise
     title: survey.title,
     open: survey.open,
     published,
+    own: survey.deliveryId !== null,
     respondents: new Set(answers.map((answer) => answer.respondentEmail)).size,
     items: deliveries.map((delivery) => {
       const own = answers.filter((answer) => answer.deliveryId === delivery.id);

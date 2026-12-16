@@ -22,6 +22,7 @@ function view(patch: Partial<DeliveryView>): DeliveryView {
     tickets: [],
     quality: null,
     tally: null,
+    ownSurvey: null,
   };
   const merged = { ...base, ...patch };
   return { ...merged, timing: patch.timing ?? timingOf(merged, TODAY), divergent: isDivergent(merged) };

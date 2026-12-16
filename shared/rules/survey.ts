@@ -49,3 +49,20 @@ export function cleanAnswers(input: unknown, allowedIds: readonly string[]): Ope
   if (result.saved.length === 0) return failure("VALIDATION", "Dê uma nota ou escreva sobre pelo menos uma entrega.");
   return ok(result);
 }
+
+/** O que fazer com a pesquisa própria de uma entrega depois que ela é gravada. */
+export type OwnSurveyPlan = { kind: "create" } | { kind: "update"; open?: boolean; title?: string } | { kind: "none" };
+
+/**
+ * A pesquisa própria acompanha a situação da instituição: nasce (aberta) quando a entrega está confirmada, com ou sem
+ * ressalvas, e ainda não tem pesquisa; fecha se a confirmação for desfeita e reabre se ela voltar. Só a MUDANÇA da
+ * confirmação mexe na abertura: quem encerrou a pesquisa à mão não a vê reaberta só porque a entrega foi gravada de
+ * novo. O nome segue o nome da entrega. Nada é apagado por aqui: as respostas ficam.
+ */
+export function planOwnSurvey(existing: { open: boolean; title: string } | null, change: { was: boolean; now: boolean }, title: string): OwnSurveyPlan {
+  if (!existing) return change.now ? { kind: "create" } : { kind: "none" };
+  const patch: { open?: boolean; title?: string } = {};
+  if (change.was !== change.now && existing.open !== change.now) patch.open = change.now;
+  if (existing.title !== title) patch.title = title;
+  return Object.keys(patch).length > 0 ? { kind: "update", ...patch } : { kind: "none" };
+}

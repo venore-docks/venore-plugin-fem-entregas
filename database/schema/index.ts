@@ -1,4 +1,4 @@
-import { boolean, date, index, integer, pgSchema, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { type AnyPgColumn, boolean, date, index, integer, pgSchema, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 export const entregasSchema = pgSchema("entregas");
 
@@ -75,7 +75,8 @@ export const settings = entregasSchema.table("settings", {
 });
 
 // Uma pesquisa de qualidade: um link (token) com um conjunto de entregas para avaliar. `open` = aceita respostas;
-// `published_at` = quem tem o link vê o resultado.
+// `published_at` = quem tem o link vê o resultado. `delivery_id` preenchido = a pesquisa própria de uma entrega, criada
+// sozinha quando a instituição confirma a entrega (uma por entrega); vazio = pesquisa de área, criada à mão.
 export const surveys = entregasSchema.table(
   "surveys",
   {
@@ -88,9 +89,10 @@ export const surveys = entregasSchema.table(
     publishedAt: timestamp("published_at", { withTimezone: true }),
     createdByEmail: text("created_by_email").notNull(),
     createdByName: text("created_by_name").notNull(),
+    deliveryId: text("delivery_id").references((): AnyPgColumn => deliveries.id, { onDelete: "cascade" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [uniqueIndex("surveys_token_key").on(table.token)],
+  (table) => [uniqueIndex("surveys_token_key").on(table.token), uniqueIndex("surveys_delivery_key").on(table.deliveryId)],
 );
 
 export const surveyItems = entregasSchema.table(

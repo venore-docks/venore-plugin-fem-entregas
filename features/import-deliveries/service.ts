@@ -1,6 +1,7 @@
 import "server-only";
 import type { OperationResult } from "@venore/plugin-sdk";
 import type { Viewer } from "../../contracts/types";
+import { syncOwnSurvey } from "../../shared/own-survey";
 import { ok } from "../../shared/results";
 import { parseImport } from "../../shared/rules/delivery";
 import { insertDeliveries } from "../../shared/store";
@@ -13,5 +14,8 @@ export async function importDeliveries(viewer: Viewer, json: string): Promise<Op
   const parsed = parseImport(json);
   if (!parsed.success) return parsed;
   const records = parsed.data.map((entry) => ({ ...entry, checkedByName: entry.checkStatus === "unvalidated" ? null : viewer.name }));
-  return ok({ imported: await insertDeliveries(records) });
+  const rows = await insertDeliveries(records);
+  // O que já vier confirmado ganha a pesquisa própria.
+  for (const row of rows) await syncOwnSurvey(row, null, viewer);
+  return ok({ imported: rows.length });
 }
