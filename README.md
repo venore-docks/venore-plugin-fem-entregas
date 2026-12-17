@@ -36,7 +36,7 @@ funciona no uso, medido por pesquisas internas.
   pode estar em várias pesquisas. Só responde quem está logado no portal; cada pessoa responde uma vez e pode ajustar
   enquanto a pesquisa estiver aberta e no prazo.
 - **Perguntas** (um recurso por tela; as seguintes aparecem conforme as respostas, regra em `shared/rules/survey.ts`):
-  0. "Não conheço este recurso" pula o recurso.
+  0. "Não conheço: pular este recurso" pula o recurso.
   1. Está disponível para uso? Sim, não, não sei.
   2. Atende à finalidade descrita? Sim, em parte, não (se disponível).
   3. Usa hoje? Sim; ainda não, mas pretende; não usa e não pretende (se disponível).
@@ -99,6 +99,10 @@ Situação do fornecedor (`situacao`): `entregue`, `em andamento`, `não iniciad
 `não encontrada`, `aguardando`, `sem validação` (o padrão). Protocolo: número, ou `{ numero, situacao }` com
 `aberto` (o padrão), `em atendimento`, `aguardando retorno`, `resolvido`, `cancelado`. A importação só
 acrescenta; um item inválido cancela a importação inteira.
+
+Para preencher só o "Para que serve" de recursos que já existem, escolha **Só o "Para que serve"** no mesmo diálogo e
+cole `[{ "grupo": "...", "nome": "...", "descricao": "..." }]`. Cada linha acha o recurso pelo nome (o grupo é
+opcional e desempata nomes repetidos); nada é criado e os nomes não encontrados aparecem no aviso.
 
 ## Desenvolvimento
 

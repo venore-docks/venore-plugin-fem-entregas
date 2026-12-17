@@ -4,6 +4,7 @@ import { isPluginActive, type OperationResult } from "@venore/plugin-sdk";
 import type { AnswerInput, MemberRole, NewSurveyInput, PanelSettings, SaveDeliveryInput } from "../contracts/types";
 import { answerSurveyHandler } from "../features/answer-survey/handler";
 import { importDeliveriesHandler } from "../features/import-deliveries/handler";
+import { importDescriptionsHandler } from "../features/import-descriptions/handler";
 import { removeMemberHandler, saveMemberHandler } from "../features/manage-members/handler";
 import { saveSettingsHandler } from "../features/manage-settings/handler";
 import { createSurveyHandler, removeSurveyHandler, setSurveyOpenHandler, setSurveyPublishedHandler } from "../features/manage-surveys/handler";
@@ -31,6 +32,10 @@ export async function removeDeliveryAction(input: { id: string }) {
 
 export async function importDeliveriesAction(input: { json: string }) {
   return run(() => importDeliveriesHandler(input));
+}
+
+export async function importDescriptionsAction(input: { json: string }) {
+  return run(() => importDescriptionsHandler(input));
 }
 
 export async function createSurveyAction(input: NewSurveyInput) {

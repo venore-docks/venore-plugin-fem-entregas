@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DeliveryView } from "../../contracts/types";
-import { cleanDelivery, isDivergent, isToValidate, matchesFilter, matchesScope, parseImport, parseScope, scopeParam, qualityFrom, qualityWord, summarize, timingOf, timingText } from "./delivery";
+import { cleanDelivery, isDivergent, matchDescriptions, parseDescriptions, isToValidate, matchesFilter, matchesScope, parseImport, parseScope, scopeParam, qualityFrom, qualityWord, summarize, timingOf, timingText } from "./delivery";
 
 const TODAY = "2026-12-16";
 
@@ -224,5 +224,43 @@ describe("escopo do contrato", () => {
     expect(matchesScope(view({ inContract: true }), "extra")).toBe(false);
     expect(matchesScope(view({ inContract: false }), "extra")).toBe(true);
     expect(matchesScope(view({ inContract: false }), "all")).toBe(true);
+  });
+});
+
+describe("importação de descrições", () => {
+  const existing = [
+    { id: "a", title: "Emissão de boletos", groupName: "Financeiro" },
+    { id: "b", title: "Portal – aluno", groupName: "Portais" },
+    { id: "c", title: "Relatórios", groupName: "Financeiro" },
+    { id: "d", title: "Relatórios", groupName: "Acadêmico" },
+  ];
+
+  it("lê nome, grupo e descrição, com os nomes em português", () => {
+    const parsed = parseDescriptions(JSON.stringify([{ nome: " Emissão  de boletos ", descricao: "Gera o boleto." }]));
+    expect(parsed).toEqual({ success: true, data: [{ title: "Emissão de boletos", groupName: null, description: "Gera o boleto." }] });
+  });
+
+  it("recusa item sem nome e JSON que não é lista", () => {
+    expect(parseDescriptions('[{"descricao":"x"}]').success).toBe(false);
+    expect(parseDescriptions('{"nome":"x"}').success).toBe(false);
+    expect(parseDescriptions("nada").success).toBe(false);
+  });
+
+  it("acha o recurso ignorando acento, maiúsculas e tipo de traço", () => {
+    const result = matchDescriptions(existing, [
+      { title: "emissao de boletos", groupName: null, description: "Gera o boleto." },
+      { title: "Portal - Aluno", groupName: null, description: null },
+    ]);
+    expect(result).toEqual({ updates: [{ id: "a", description: "Gera o boleto." }, { id: "b", description: null }], notFound: [] });
+  });
+
+  it("não adivinha: nome repetido sem grupo, ou que não existe, fica de fora", () => {
+    const result = matchDescriptions(existing, [
+      { title: "Relatórios", groupName: null, description: "x" },
+      { title: "Relatórios", groupName: "Acadêmico", description: "y" },
+      { title: "Outro", groupName: null, description: "z" },
+    ]);
+    expect(result.updates).toEqual([{ id: "d", description: "y" }]);
+    expect(result.notFound).toEqual(["Relatórios", "Outro"]);
   });
 });

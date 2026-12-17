@@ -121,6 +121,20 @@ export async function insertDeliveries(list: readonly (DeliveryRecord & { ticket
   });
 }
 
+/** Nome e grupo de cada entrega (para achar a entrega pelo nome na importação de descrições). */
+export async function listDeliveryNames(): Promise<{ id: string; title: string; groupName: string }[]> {
+  return db.select({ id: deliveries.id, title: deliveries.title, groupName: deliveries.groupName }).from(deliveries);
+}
+
+/** Troca só a descrição de cada entrega da lista. Tudo ou nada. */
+export async function updateDescriptions(list: readonly { id: string; description: string | null }[]): Promise<void> {
+  if (list.length === 0) return;
+  const now = new Date();
+  await db.transaction(async (tx) => {
+    for (const entry of list) await tx.update(deliveries).set({ description: entry.description, updatedAt: now }).where(eq(deliveries.id, entry.id));
+  });
+}
+
 /** Atualiza a entrega; `list` = a lista completa de protocolos (undefined mantém a gravada). */
 export async function updateDelivery(id: string, values: DeliveryRecord, list?: readonly Ticket[]): Promise<void> {
   await db.transaction(async (tx) => {

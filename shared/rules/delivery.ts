@@ -326,3 +326,62 @@ export function parseImport(text: string): OperationResult<ImportedDelivery[]> {
   }
   return ok(values);
 }
+
+// ---- importação só de descrições
+
+/** Uma linha da importação de descrições: qual recurso (nome e, se vier, grupo) e o texto novo. */
+export type DescriptionEntry = { title: string; groupName: string | null; description: string | null };
+
+export function parseDescriptions(text: string): OperationResult<DescriptionEntry[]> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return failure("VALIDATION", "O texto não é um JSON válido.");
+  }
+  if (!Array.isArray(parsed) || parsed.length === 0) return failure("VALIDATION", "O JSON precisa ser uma lista de recursos.");
+  if (parsed.length > IMPORT_LIMIT) return failure("VALIDATION", `A lista passa de ${IMPORT_LIMIT} recursos.`);
+
+  const entries: DescriptionEntry[] = [];
+  for (const [index, entry] of parsed.entries()) {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) return failure("VALIDATION", `Item ${index + 1}: não é um objeto.`);
+    const row = entry as Record<string, unknown>;
+    const title = cleanText(pick(row, "title", "nome"), 200);
+    if (!title) return failure("VALIDATION", `Item ${index + 1}: falta o nome do recurso.`);
+    const groupName = cleanText(pick(row, "groupName", "grupo"), 120) || null;
+    const description = cleanLongText(pick(row, "description", "descricao", "descrição"), 1000) || null;
+    entries.push({ title, groupName, description });
+  }
+  return ok(entries);
+}
+
+/** Nome comparável: sem diferença de maiúsculas, acentos, espaços ou tipo de traço. */
+function sameName(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[‐-―]/g, "-")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+/**
+ * Acha o recurso de cada linha pelo nome (e pelo grupo, se a linha trouxer). Nome que não existe, ou que existe em
+ * mais de um grupo sem a linha dizer qual, vai para `notFound`: nunca cria recurso nem adivinha.
+ */
+export function matchDescriptions(
+  existing: readonly { id: string; title: string; groupName: string }[],
+  entries: readonly DescriptionEntry[],
+): { updates: { id: string; description: string | null }[]; notFound: string[] } {
+  const updates = new Map<string, string | null>();
+  const notFound: string[] = [];
+  for (const entry of entries) {
+    const found = existing.filter(
+      (row) => sameName(row.title) === sameName(entry.title) && (entry.groupName === null || sameName(row.groupName) === sameName(entry.groupName)),
+    );
+    if (found.length === 1) updates.set(found[0].id, entry.description);
+    else notFound.push(entry.groupName ? `${entry.groupName} · ${entry.title}` : entry.title);
+  }
+  return { updates: [...updates].map(([id, description]) => ({ id, description })), notFound };
+}

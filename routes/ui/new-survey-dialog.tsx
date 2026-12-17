@@ -99,6 +99,7 @@ export function NewSurveyDialog({ data }: { data: SurveysData }) {
   }
 
   const count = chosen.size;
+  const withoutDescription = candidates.flatMap((group) => group.deliveries).filter((candidate) => chosen.has(candidate.id) && !candidate.description).length;
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
@@ -147,6 +148,12 @@ export function NewSurveyDialog({ data }: { data: SurveysData }) {
               </p>
               <p className="text-xs text-muted-foreground">Cada pessoa responde uma vez e pode ajustar enquanto a pesquisa estiver aberta. O resultado sai sem o nome de quem respondeu.</p>
             </div>
+            {withoutDescription > 0 && (
+              <p className="rounded-lg border border-warning-border bg-warning-soft px-3 py-2 text-xs text-foreground">
+                {withoutDescription === 1 ? "1 recurso escolhido está" : `${withoutDescription} recursos escolhidos estão`} sem o “Para que serve”. Quem responde
+                não vai saber para que ele serve: preencha no Editar do recurso, ou importe as descrições em “Importar lista”.
+              </p>
+            )}
           </div>
 
           <div className="min-w-0 space-y-3">
@@ -190,7 +197,11 @@ export function NewSurveyDialog({ data }: { data: SurveysData }) {
                             <input type="checkbox" className={cn(CHECK, "mt-0.5")} checked={chosen.has(candidate.id)} onChange={(event) => toggle([candidate.id], event.target.checked)} />
                             <span className="min-w-0 space-y-1">
                               <span className="block text-sm font-medium break-words text-foreground">{candidate.title}</span>
-                              {candidate.description && <span className="line-clamp-2 block text-xs text-muted-foreground">{candidate.description}</span>}
+                              {candidate.description ? (
+                                <span className="line-clamp-2 block text-xs text-muted-foreground">{candidate.description}</span>
+                              ) : (
+                                <span className="block text-xs text-warning">sem descrição</span>
+                              )}
                               <span className="flex flex-wrap items-center gap-1.5 pt-0.5">
                                 <StatusBadge status={candidate.status} prefix={labels.vendor} />
                                 <CheckBadge check={candidate.check} prefix={labels.client} />

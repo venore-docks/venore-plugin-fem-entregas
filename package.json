@@ -1,6 +1,6 @@
 {
   "name": "@venore/plugin-fem-entregas",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "venore": {
     "key": "entregas"
   },

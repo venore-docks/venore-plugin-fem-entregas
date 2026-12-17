@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, useTransition } from "react";
-import { ArrowLeft, ArrowRight, Check, Clock, EyeOff, LayoutList, Pencil, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Clock, EyeOff, LayoutList, Pencil, SkipForward, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button, Input, Textarea, cn } from "@venore/plugin-sdk/ui";
 import type { AlternativeCode, Availability, Fit, ReasonCode, ResourceAnswer, SurveyForm, SurveyFormItem, TicketAnswer, Usage } from "../../contracts/types";
@@ -251,7 +251,7 @@ function Intro({ form, answeredCount, onStart, onReview }: { form: SurveyForm; a
       <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
         <li>Para cada recurso, leia para que ele serve.</li>
         <li>
-          Se não conhece, toque em <span className="font-medium text-foreground">Não conheço este recurso</span> e siga.
+          Se não conhece o recurso, toque em <span className="font-medium text-foreground">Não conheço: pular este recurso</span>.
         </li>
         <li>As perguntas seguintes aparecem conforme as suas respostas.</li>
       </ol>
@@ -383,16 +383,18 @@ function ResourceStep({
         <h2 id={name("title")} className="text-xl font-semibold tracking-tight break-words text-foreground sm:text-2xl">
           {item.title}
         </h2>
-        {item.description && (
-          <div className="rounded-lg bg-muted/60 px-4 py-3 text-sm">
-            <p className="mb-0.5 text-xs font-medium text-muted-foreground">Para que serve</p>
+        <div className="rounded-lg bg-muted/60 px-4 py-3 text-sm">
+          <p className="mb-0.5 text-xs font-medium text-muted-foreground">Para que serve</p>
+          {item.description ? (
             <p className="break-words whitespace-pre-line text-foreground">{item.description}</p>
-          </div>
-        )}
+          ) : (
+            <p className="text-muted-foreground italic">A descrição deste recurso ainda não foi cadastrada.</p>
+          )}
+        </div>
         {!answer.skipped && (
-          <Button type="button" variant="ghost" size="sm" className="-ml-2 text-muted-foreground" onClick={onSkip} disabled={busy}>
-            Não conheço este recurso
-            <ArrowRight className="size-4 rtl:rotate-180" aria-hidden />
+          <Button type="button" variant="outline" size="sm" className="text-muted-foreground" onClick={onSkip} disabled={busy}>
+            <SkipForward className="size-4 rtl:rotate-180" aria-hidden />
+            Não conheço: pular este recurso
           </Button>
         )}
       </header>
@@ -529,7 +531,7 @@ function ResourceStep({
           {backLabel}
         </Button>
         <span className="flex flex-wrap items-center justify-end gap-3">
-          {!isAnswered(answer) && <span className="text-xs text-muted-foreground">Responda a pergunta 1 ou marque que não conhece.</span>}
+          {!isAnswered(answer) && <span className="text-xs text-muted-foreground">Responda a pergunta 1 ou pule o recurso.</span>}
           <Button type="button" size="lg" onClick={next} disabled={busy || !isAnswered(answer)}>
             {nextLabel}
             <ArrowRight className="size-4 rtl:rotate-180" aria-hidden />

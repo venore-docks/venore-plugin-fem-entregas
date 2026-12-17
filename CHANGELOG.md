@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.1
+
+- Formulário: o botão de pular passa a dizer **"Não conheço: pular este recurso"** (antes parecia que ia explicar o
+  recurso). O quadro "Para que serve" aparece sempre; sem descrição, diz que ela ainda não foi cadastrada.
+- Nova pesquisa: recurso sem descrição aparece marcado, e um aviso conta quantos dos escolhidos estão sem ela.
+- **Importar lista** ganha a opção **Só o "Para que serve"**: preenche a descrição de recursos que já existem,
+  achando cada um pelo nome (sem diferença de acento, maiúscula ou tipo de traço; o grupo desempata nomes repetidos).
+  Não cria recurso nem muda o resto; os nomes que não acha aparecem no aviso.
+
 ## 0.8.0
 
 Pesquisa de recursos: avalia se o que foi entregue funciona no uso, e não só a nota.
